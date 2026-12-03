@@ -185,7 +185,7 @@ export type Outcome =
   /** The doer puts down what they hold, where they stand. */
   | { putDown: true }
   /** The doer picks one of what the thing offers (its `stock` or the levels of whom it `calls`); the page asks which. */
-  | { choose: 'stock' | 'calls' | 'gear' }
+  | { choose: 'stock' | 'calls' | 'gear' | 'box' }
   /** The doer puts what they hold away on them (their own gear: at the belt, on the back). */
   | { stow: true };
 
@@ -263,7 +263,7 @@ export type ActEvent =
   | { kind: 'pack' }
   | { kind: 'putdown'; at: Spot }
   /** Something to pick from the thing: which of its stock to take, or how good a fighter to call (the page asks). */
-  | { kind: 'choose'; what: 'stock' | 'calls' | 'gear'; target: ActTarget | null }
+  | { kind: 'choose'; what: 'stock' | 'calls' | 'gear' | 'box'; target: ActTarget | null }
   | { kind: 'stow' }
   /** Who saw a wrong the hero did, and how far it moved their view of them (B3c; the page shows it on easy). */
   | { kind: 'seen'; by: { id: string; name: string; by: number }[] };

@@ -79,6 +79,56 @@ describe('spike3d pack', () => {
     expect(errors).toEqual([]);
   }, 180_000);
 
+  it('a footlocker opened: its grid in the sheet, what was in it to take, a thing put in; not carried; kept through a reload', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=hamlet&nogov&save', { storage: easy });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    await page.waitForTimeout(1500);
+    const hero = '{ id: "hero", dice: () => ({ n: 3, mod: 0 }) }';
+    const box = (await w(`(() => {
+      for (const hs of w.houses) for (const g of hs.furniture) { const t = w.acting.targetOf(g); if (t.kind === 'footlocker' && t.level === 0) return t; }
+      return null;
+    })()`)) as { id: string; x: number; z: number; level: number } | null;
+    expect(box).not.toBeNull();
+    const b = JSON.stringify(box);
+    await w(`(w.placeHeroAt(${box!.x + 0.8}, ${box!.z + 0.8}, 0), 0)`);
+    const r = (await w(`w.acting.act('verb:open-box', ${b}, ${hero})`)) as { done: boolean; events: { kind: string; what?: string }[] };
+    expect(r.done).toBe(true);
+    expect(r.events).toContainEqual(expect.objectContaining({ kind: 'choose', what: 'box' }));
+    // (The page opens the sheet on that event; here, as it does.)
+    const kg = (await w('w.pack.carriedKg')) as number;
+    expect(await w(`w.pack.openBox(${b})`)).toBe(true);
+    await page.click('#pack-open');
+    const grid = `box:${box!.id}`;
+    await page.waitForSelector(`#pack .grid[data-grid="${grid}"]`);
+    const inside = () => w(`Object.entries(w.carry.loose).filter(([, l]) => l.in && l.in.grid === ${JSON.stringify(grid)}).map(([id, l]) => [id, l.kind])`) as Promise<[string, string][]>;
+    expect((await inside()).map(([, k]) => k).sort()).toEqual(['loaf', 'tinderbox']);
+    // What is in it weighs nothing on you.
+    expect(await w('w.pack.carriedKg')).toBe(kg);
+    await page.screenshot({ path: `${OUT}pack-box.png` });
+    // Take its loaf (tap it, Take): into your pockets or pack, and now carried.
+    const loaf = (await inside()).find(([, k]) => k === 'loaf')![0];
+    await page.locator(`#pack .item[data-id="${loaf}"]`).first().click();
+    await page.getByRole('button', { name: 'Take', exact: true }).click();
+    expect(await w(`w.carry.loose[${JSON.stringify(loaf)}].in.grid`)).not.toBe(grid);
+    expect((await w('w.pack.carriedKg')) as number).toBeGreaterThan(kg);
+    // Put your own tinderbox in.
+    const mine = (await w(`Object.keys(w.carry.loose).find((id) => id.startsWith('hero:kit:') && w.carry.loose[id].kind === 'tinderbox')`)) as string;
+    await page.locator(`#pack .item[data-id="${mine}"]`).first().click();
+    await page.getByRole('button', { name: 'Put in the footlocker' }).click();
+    expect(await w(`w.carry.loose[${JSON.stringify(mine)}].in.grid`)).toBe(grid);
+    // Closed with the sheet: its grid is gone from yours, and opened again it isn't filled a second time.
+    await page.click('#pack .close');
+    expect(await w('w.pack.box')).toBeNull();
+    expect(await w(`w.pack.grids.some((g) => g.id === ${JSON.stringify(grid)})`)).toBe(false);
+    await page.reload();
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    await page.waitForTimeout(1500);
+    expect(await w(`w.pack.openBox(${b})`)).toBe(true);
+    expect((await inside()).map(([, k]) => k).sort()).toEqual(['tinderbox', 'tinderbox']);
+    expect(errors).toEqual([]);
+  }, 180_000);
+
   it('a sack of grain on top of the kit is more than the shepherd can carry: load, base fatigue, gone when it is put down', async () => {
     const { page, errors } = await openPage(env, '/spike3d/?map=hamlet&nogov', { storage: easy });
     await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });

@@ -76,7 +76,7 @@ export function whoseText(w: ReturnType<SpikeWorld['owners']['whoseAt']>, names:
 /** The hero as a doer: what they roll for a skill or an attribute. */
 export const heroDoer = (hero: Hero): Doer => ({ id: 'hero', dice: (s) => diceOf(hero, s), load: hero.load ?? 0 });
 
-export function makeSheet(world: () => SpikeWorld, notify: (text: string) => void, save: () => void, doer: Doer, onLead: () => void = () => {}): Sheet {
+export function makeSheet(world: () => SpikeWorld, notify: (text: string) => void, save: () => void, doer: Doer, onLead: () => void = () => {}, onBox: () => void = () => {}): Sheet {
   const el = document.getElementById('act')!;
   const nameEl = el.querySelector<HTMLElement>('.name')!, lookEl = el.querySelector<HTMLElement>('.look')!, offersEl = el.querySelector<HTMLElement>('.offers')!;
   const notice = document.getElementById('notice')!;
@@ -131,9 +131,14 @@ export function makeSheet(world: () => SpikeWorld, notify: (text: string) => voi
     return [skill, ...extra].filter(Boolean).join(' · ');
   }
 
-  function pick(what: 'stock' | 'calls' | 'gear', target: ActTarget | null): void {
+  function pick(what: 'stock' | 'calls' | 'gear' | 'box', target: ActTarget | null): void {
     const w = world();
     const kind = target ? THINGS.get(target.kind) : null;
+    // A container opened (plan B6): its grid in the pack sheet, beside your own.
+    if (what === 'box') {
+      if (target && w.pack.openBox(target)) onBox();
+      return;
+    }
     offersEl.replaceChildren();
     const add = (label: string, small: string, go: () => void): void => {
       const b = document.createElement('button');

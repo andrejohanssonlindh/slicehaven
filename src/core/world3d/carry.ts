@@ -1,5 +1,5 @@
 import type { ActKind, CultureDef } from './standing';
-import type { PackSpot, Side } from './inventory';
+import { type PackSpot, type Side, inBox } from './inventory';
 
 /**
  * Taking and carrying (plan B3b, first slice; design: director/design/actions.md, "The ways to take"). Pure rules.
@@ -111,8 +111,8 @@ export interface Loose {
   coins?: number;
 }
 
-/** Is a loose thing on the hero (held, stowed, packed, worn, fitted), rather than lying somewhere or with someone else? */
-export const onHero = (l: Loose): boolean => !l.at && !l.by && !l.wield;
+/** Is a loose thing on the hero (held, stowed, packed, worn, fitted), rather than lying somewhere, in a chest, or with someone else? */
+export const onHero = (l: Loose): boolean => !l.at && !l.by && !l.wield && !inBox(l.in);
 
 /**
  * What giving a thing back does to its owner's view of you: a loan returned, a little goodwill; something taken and
@@ -138,6 +138,8 @@ export interface CarryState {
   loose: Record<string, Loose>;
   /** Whose gear the hero was given (`SpikeWorld.outfit`): a new hero, or other gear, gives it again. */
   outfit?: string;
+  /** Containers opened once (plan B6), by their thing's id: what they started with has been put in. */
+  opened?: string[];
 }
 
 export const newCarry = (): CarryState => ({ held: null, hidden: false, loose: {} });

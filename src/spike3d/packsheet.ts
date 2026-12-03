@@ -2,7 +2,7 @@ import { THINGS } from '../content/things';
 import { thingName } from '../core/world3d/actions';
 import { kgText } from '../core/world3d/carry';
 import { silverText } from '../core/world3d/trade';
-import { type Grid, type PackItem, type PackSpot, type Side, PACK, SIDE, SIDES, coverOf, extent, turned } from '../core/world3d/inventory';
+import { type Grid, type PackItem, type PackSpot, type Side, BOX, PACK, SIDE, SIDES, coverOf, extent, inBox, turned } from '../core/world3d/inventory';
 import type { SpikeWorld } from '../engine3d/world';
 import { t } from '../i18n';
 
@@ -35,6 +35,8 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
   const close = (): void => {
     el.hidden = true;
     picked = null;
+    // (An open chest closes with the sheet.)
+    world().pack.closeBox();
   };
   el.querySelector('.close')!.addEventListener('click', close);
   openBtn.addEventListener('click', () => (el.hidden ? open() : close()));
@@ -215,6 +217,18 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
       body.appendChild(p);
     }
 
+    // An open container (plan B6): its grid, to take from and put in.
+    const box = pack.box, boxGrid = box ? grids.find((g) => g.id === BOX(box.id)) : null;
+    if (box && boxGrid) {
+      const h = document.createElement('h3');
+      h.textContent = t('pack.box', 'In the {name}', { name: nameOf(box.kind) });
+      body.appendChild(h);
+      const row = document.createElement('div');
+      row.className = 'row boxrow';
+      row.appendChild(gridEl(boxGrid, items, px));
+      body.appendChild(row);
+    }
+
     // The picked thing: what it is and what can be done with it.
     const bar = document.createElement('div');
     bar.className = 'bar';
@@ -226,6 +240,17 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
       what.textContent = `${nameOf(l.kind)}, ${kgText(def.weight ?? 0)}, ${worth}. ${t('pack.tapcell', 'Tap a cell to move it.')}`;
       bar.appendChild(what);
       const id = picked;
+      // Out of the open chest, or into it.
+      if (box && inBox(l.in)) bar.appendChild(button(t('pack.take', 'Take'), () => {
+        const ok = pack.fromBox(id);
+        if (ok) picked = null;
+        changed(ok, t('pack.noroom', 'No room for it in your pockets or pack.'));
+      }));
+      else if (box) bar.appendChild(button(t('pack.putbox', 'Put in the {name}', { name: nameOf(box.kind) }), () => {
+        const ok = pack.toBox(id);
+        if (ok) picked = null;
+        changed(ok, t('pack.boxfull', 'There is no room for it in there.'));
+      }));
       bar.appendChild(button(t('pack.turn', 'Turn'), () => changed(pack.turn(id), t('pack.noturn', 'No room to turn it here.'))));
       bar.appendChild(button(t('pack.takeout', 'Take out'), () => {
         const ok = pack.takeOut(id);

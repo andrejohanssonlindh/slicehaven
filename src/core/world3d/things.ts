@@ -122,6 +122,11 @@ export interface ThingDef {
   sells?: SellsDef;
   /** A purse (plan B6): it holds coins (`Loose.coins`), the hero's money. */
   purse?: boolean;
+  /**
+   * A container you open (plan B6, a chest): its grid of cells (it takes pocket and bag things, as a pack), and the
+   * kinds of goods in it the first time it is opened.
+   */
+  store?: { w: number; h: number; stock?: readonly string[] };
   /** An equipment package of the creator this bundle is (its Swedish key, `Tjuvutrustning`; plan B6). */
   package?: string;
   /**

@@ -3,7 +3,7 @@ import { HERO_KIT } from '../../content/things/kit';
 import { type Loose, loadPoints, onHero } from '../../core/world3d/carry';
 import {
   type AddonDef, type Grid, type PackItem, type PackSpot, type Side, type Turn,
-  SIDE, autoPack, cellsOf, findSpot, fits, freeSide, gridsOf,
+  BOX, PACKABLE, SIDE, autoPack, cellsOf, findSpot, fits, freeSide, gridsOf, inBox,
 } from '../../core/world3d/inventory';
 import type { ActTarget } from '../../core/world3d/actions';
 import { payFrom, roundSilver } from '../../core/world3d/trade';
@@ -39,8 +39,8 @@ export class Pack {
     return out;
   }
 
-  /** The hero's grids now: pockets, the pack, add-ons fitted on its sides. */
-  get grids(): Grid[] {
+  /** The hero's own grids now: pockets, the pack, add-ons fitted on its sides. */
+  private get heroGrids(): Grid[] {
     const worn = this.worn, bag = worn ? THINGS.get(worn.l.kind).bag ?? null : null;
     const addons: Partial<Record<Side, AddonDef>> = {};
     for (const [side, f] of Object.entries(this.fitted) as [Side, { kind: string }][]) {
@@ -50,15 +50,79 @@ export class Pack {
     return gridsOf(HERO_KIT.pockets, bag, addons);
   }
 
-  /** What lies in the hero's grids, as the rules see it (id, cells, size, where). */
-  get items(): PackItem[] {
-    const out: PackItem[] = [];
+  /** The grids the hero can lay things in now: their own, and the container they have open (plan B6). */
+  get grids(): Grid[] {
+    const own = this.heroGrids, box = this.box;
+    if (!box) return own;
+    const s = THINGS.get(box.kind).store!;
+    return [...own, { id: BOX(box.id), w: s.w, h: s.h, takes: PACKABLE }];
+  }
+
+  /** What lies in these grids (the hero's own, and the open container's), as the rules see it (id, cells, size, where). */
+  private itemsIn(grids: readonly Grid[]): PackItem[] {
+    const ids = new Set(grids.map((g) => g.id)), out: PackItem[] = [];
     for (const [id, l] of Object.entries(this.carry.loose)) {
-      if (!l.in || !THINGS.has(l.kind)) continue;
+      if (!l.in || !ids.has(l.in.grid) || !THINGS.has(l.kind)) continue;
       const def = THINGS.get(l.kind), cells = cellsOf(def.shape, def.size);
       if (cells) out.push({ id, cells, size: def.size!, at: l.in });
     }
     return out;
+  }
+
+  /** What lies in the grids the hero can reach now (their own, and an open container). */
+  get items(): PackItem[] {
+    return this.itemsIn(this.grids);
+  }
+
+  /** The container the hero has open (plan B6), or null: a thing with a `store`. Closed when the pack sheet closes. */
+  box: ActTarget | null = null;
+
+  /**
+   * Open a container: it is reachable from the pack sheet until closed. The first time anyone opens it, what it
+   * starts with is put in (its `store.stock`), laid out from the top left.
+   */
+  openBox(t: ActTarget): boolean {
+    const s = THINGS.has(t.kind) ? THINGS.get(t.kind).store : undefined;
+    if (!s) return false;
+    this.box = t;
+    const carry = this.carry, opened = (carry.opened ??= []);
+    if (opened.includes(t.id)) return true;
+    opened.push(t.id);
+    const grid: Grid = { id: BOX(t.id), w: s.w, h: s.h, takes: PACKABLE };
+    (s.stock ?? []).forEach((kind, n) => {
+      const id = `${t.id}/in/${n}`, it = this.itemOf(id, kind);
+      const at = it ? findSpot([grid], this.itemsIn([grid]), it) : null;
+      if (!at) return;
+      const room = t.house ? this.w.owners.roomAt({ x: t.x, z: t.z, house: t.house, level: t.level })?.n ?? null : null;
+      carry.loose[id] = { kind, seed: n, home: { x: t.x, z: t.z, level: t.level, house: t.house, rot: 0, room }, at: null, in: at };
+    });
+    return true;
+  }
+
+  /** Close the open container. */
+  closeBox(): void {
+    this.box = null;
+  }
+
+  /** Take a thing out of the open container into the hero's pockets or pack, where it first fits. */
+  fromBox(id: string): boolean {
+    const l = this.carry.loose[id];
+    if (!l || !inBox(l.in)) return false;
+    const at = this.spotFor(l.kind, id);
+    if (!at) return false;
+    l.in = at;
+    return true;
+  }
+
+  /** Put one of the hero's packed things into the open container, where it first fits. */
+  toBox(id: string): boolean {
+    const l = this.carry.loose[id], box = this.box, it = l ? this.itemOf(id, l.kind) : null;
+    if (!l?.in || inBox(l.in) || !box || !it) return false;
+    const grid = this.grids.find((g) => g.id === BOX(box.id))!;
+    const at = findSpot([grid], this.itemsIn([grid]), it);
+    if (!at) return false;
+    l.in = at;
+    return true;
   }
 
   /** An item as the rules see it, by kind (for one not in the pack yet). */
@@ -71,7 +135,9 @@ export class Pack {
   /** Where a thing of this kind would go now, or null (no room, or too big). */
   spotFor(kind: string, id = '?'): PackSpot | null {
     const it = this.itemOf(id, kind);
-    return it ? findSpot(this.grids, this.items, it) : null;
+    // (Into the hero's own grids: a thing packed never goes into an open chest by itself.)
+    const own = this.heroGrids;
+    return it ? findSpot(own, this.itemsIn(own), it) : null;
   }
 
   /** Is there room for a thing of this kind in the hero's pockets or pack now? */
@@ -129,7 +195,8 @@ export class Pack {
       else this.w.carrying.layDown(id);
     }
     // (Anything from the world left in a pocket or side that is gone now is laid in again where it fits.)
-    for (const it of this.items) if (!this.grids.some((g) => g.id === it.at!.grid)) this.relay(it.id);
+    const own = new Set(this.heroGrids.map((g) => g.id));
+    for (const [id, l] of Object.entries(carry.loose)) if (l.in && !inBox(l.in) && !own.has(l.in.grid)) this.relay(id);
   }
 
   /** The purses on the hero (in a pocket, the pack, or a hand), in the order they are paid from: id and coins. */
@@ -284,7 +351,8 @@ export class Pack {
 
   /** Lay everything in the pockets and pack again, biggest first (the auto-pack button). False if it can't all fit. */
   autoPack(): boolean {
-    const spots = autoPack(this.grids, this.items);
+    const own = this.heroGrids;
+    const spots = autoPack(own, this.itemsIn(own));
     if (!spots) return false;
     for (const [id, at] of Object.entries(spots)) this.carry.loose[id].in = at;
     return true;

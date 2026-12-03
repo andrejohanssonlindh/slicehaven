@@ -176,6 +176,9 @@ export interface AddonDef {
 export const POCKET = (n: number): string => `pocket:${n}`;
 export const PACK = 'pack';
 export const SIDE = (s: Side): string => `side:${s}`;
+/** The grid of a container (a chest, by its thing's id): what lies in it is in the world, not on anyone (plan B6). */
+export const BOX = (id: string): string => `box:${id}`;
+export const inBox = (at: PackSpot | undefined): boolean => !!at && at.grid.startsWith('box:');
 
 /**
  * Someone's grids: their pockets (from their clothes; one kit for now), their pack if they wear one, and each add-on

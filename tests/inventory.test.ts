@@ -5,8 +5,9 @@ import { packageKinds } from '../src/content/things/gear';
 import { PACKAGES } from '../src/content/chargen/equipment';
 import { ACTIONS } from '../src/content/actions';
 import {
-  type Grid, type PackItem, PACK, POCKET, SIDE, autoPack, cellsOf, coverOf, extent, findSpot, fits, freeSide, gridsOf, turned,
+  type Grid, type PackItem, BOX, PACK, POCKET, SIDE, autoPack, cellsOf, coverOf, extent, findSpot, fits, freeSide, gridsOf, inBox, turned,
 } from '../src/core/world3d/inventory';
+import { onHero } from '../src/core/world3d/carry';
 import { modelOf } from '../src/core/world3d/things';
 
 const pack: Grid = { id: PACK, w: 5, h: 6, takes: ['pocket', 'bag'] };
@@ -111,5 +112,20 @@ describe('the kinds and the kit', () => {
   it('putting in the pack is a verb on things and on what you hold', () => {
     expect(ACTIONS.verbs.pack).toBeDefined();
     expect(ACTIONS.verbs['pack-held']).toBeDefined();
+  });
+});
+
+describe('containers', () => {
+  it('a footlocker is opened (a grid, goods in it to start); what is in it is not on the hero', () => {
+    const f = THINGS.get('footlocker');
+    expect(f.store).toMatchObject({ w: 6, h: 4 });
+    for (const k of f.store!.stock ?? []) expect(cellsOf(THINGS.get(k).shape, THINGS.get(k).size), k).not.toBeNull();
+    // (Only the footlocker so far: not every container, which would inherit it.)
+    expect(THINGS.get('bucket').store).toBeUndefined();
+    expect(ACTIONS.verbs['open-box'].on).toEqual({ has: 'store' });
+    const home = { x: 0, z: 0, level: 0, house: 'h', rot: 0, room: null };
+    expect(inBox({ grid: BOX('h/0/footlocker'), x: 0, y: 0, turn: 0 })).toBe(true);
+    expect(onHero({ kind: 'loaf', seed: 1, home, at: null, in: { grid: BOX('h/0/footlocker'), x: 0, y: 0, turn: 0 } })).toBe(false);
+    expect(onHero({ kind: 'loaf', seed: 1, home, at: null, in: { grid: PACK, x: 0, y: 0, turn: 0 } })).toBe(true);
   });
 });

@@ -128,6 +128,11 @@ const toughnessOf = (id: string, mount: Mount): number | undefined =>
 /** What brings water against a fire when carried, in dice (the rules: a big bucket +3D6). */
 const DOUSES: Record<string, number> = { bucket: 3 };
 
+/** What is opened and holds things (plan B6, containers): its grid, and what is in it the first time. */
+const STORES: Record<string, ThingDef['store']> = {
+  footlocker: { w: 6, h: 4, stock: ['loaf', 'tinderbox'] },
+};
+
 /** The family every piece of furniture is a kind of: an item in a room. */
 const family: ThingDef = { id: 'furniture', is: 'item', abstract: true };
 
@@ -139,6 +144,7 @@ export default [
     return {
       id, is: p.is, look: p.look, furniture: { mount: p.mount, model }, ...(p.gives ? { filament: p.gives } : {}), ...(SEATS[id] ? { seat: SEATS[id] } : {}), ...TAKE[id],
       ...(MATERIAL[id] ? { material: MATERIAL[id] } : {}), ...(DOUSES[id] ? { douses: DOUSES[id] } : {}),
+      ...(STORES[id] ? { store: STORES[id] } : {}),
       ...(toughnessOf(id, p.mount) ? { toughness: toughnessOf(id, p.mount) } : {}),
     };
   }),

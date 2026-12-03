@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Chests you open (B6)
+
+- Tap a footlocker, then **Open the footlocker**: the Pack sheet opens with the footlocker's grid under your pack.
+- Tap a thing in it, then **Take**, or tap one of yours and **Put in the footlocker**.
+- Each footlocker starts with a loaf and a tinderbox. What you leave in it stays (saved) and weighs nothing on you.
+- In someone's house, opening it counts as meddling with their things for whoever sees it.
+- **Try it:** Hamlet, any home's footlocker.
+- Tests: 974 unit tests (1 new); a new browser test (open, take, put in, closed with the sheet, kept through a reload).
+
 ## 2026-12-03 — Heaving up what's too heavy (B6)
 
 - A thing that keeps you within your capacity is picked up as before.

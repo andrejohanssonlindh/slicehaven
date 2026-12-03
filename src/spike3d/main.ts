@@ -445,7 +445,7 @@ const doer = heroDoer(hero);
 /** The sheet a tapped thing opens (plan B3a). */
 /** The journal of leads (plan B11). */
 const journal = makeJournal(() => world);
-const sheet = makeSheet(() => world, notify, save, doer, journal.added);
+const sheet = makeSheet(() => world, notify, save, doer, journal.added, () => packSheet.open());
 /** The hero's pockets and pack (plan B6, the "Pack" button). */
 const packSheet = makePackSheet(() => world, () => carryCapacity(doer.dice('attr:Kroppsbyggnad'), doer.dice(HAUL_SKILL), doer.load ?? 0), notify, save);
 /** Talking to someone tapped (plan B3d). */
