@@ -4,12 +4,12 @@
  * the hero has of each is a `LeadRecord`, plain data in the world's save.
  *
  * - **Ways in** (first slice): **found**, looking at a placed thing that carries the lead (`lead` on a map's prop), or
- *   any action outcome `{ lead: id }`; **told**, an answer that hands over the next lead. Overheard, carried, your past
- *   and quests come later, each added once.
+ *   any action outcome `{ lead: id }`; **told**, an answer that hands over the next lead; **overheard** (2026-12-03),
+ *   a line two people say to each other within the hero's hearing. Carried, your past and quests come later.
  * - **Who cares**: one person, or anyone who is a kind or facet (`is`: "job-innkeeper", "dwarf"). Talking to someone
  *   who cares puts *ask about it* on the table by itself (an opening); with no one else it isn't offered.
  * - **Answers**: what they say (lines added to what you know), and maybe a next lead or a flag.
- * - **Ends**: solved (a flag is set), spent (every answer heard), or cold (later: a time passed).
+ * - **Ends**: solved (a flag is set), spent (every answer heard), or gone cold (its hours passed since the hero got it).
  */
 
 /** Who might care about a lead: one person by id, or anyone who is this kind or facet. */
@@ -65,8 +65,14 @@ export interface LeadDef {
   answers: LeadAnswer[];
   /** A knowledge roll on the thing that carries it. */
   study?: LeadStudy;
-  /** When it is solved. */
-  ends?: { flag?: string };
+  /**
+   * Overheard: what people say of it among themselves. When two people stand together (the word-spreading pairs, once an
+   * hour a pair) and one of them is `who`, they say `say`; a hero within hearing who hasn't the lead gets it, the line
+   * as the first thing they know.
+   */
+  overheard?: { who: Cares; say: string }[];
+  /** When it is solved (a flag), and when it goes cold: this many world hours after the hero got it, unless solved. */
+  ends?: { flag?: string; hours?: number };
   /** For whoever writes leads: a line on how you come by it. */
   from?: string;
 }
@@ -87,7 +93,7 @@ export interface LeadRecord {
 
 export type LeadsState = Record<string, LeadRecord>;
 
-export type LeadStatus = 'open' | 'solved' | 'spent';
+export type LeadStatus = 'open' | 'solved' | 'spent' | 'cold';
 
 /** Someone as the lead rules see them: their id and everything they are (their kinds' chain). */
 export interface LeadPerson {
@@ -97,18 +103,37 @@ export interface LeadPerson {
 
 export const caresMatch = (c: Cares, p: LeadPerson): boolean => (c.person ? c.person === p.id : !!c.is && p.tags.includes(c.is));
 
-/** Where a lead stands: solved by its flag, spent once every answer is heard, else open. */
-export function leadStatus(def: LeadDef, rec: LeadRecord, flags: Record<string, boolean>): LeadStatus {
+/**
+ * Where a lead stands: solved by its flag, spent once every answer is heard, gone cold once its hours have passed
+ * since the hero got it (left out, it never does), else open. Without the world's hours, it can't have gone cold.
+ */
+export function leadStatus(def: LeadDef, rec: LeadRecord, flags: Record<string, boolean>, hours?: number): LeadStatus {
   if (def.ends?.flag && flags[def.ends.flag]) return 'solved';
-  return def.answers.length > 0 && def.answers.every((_, i) => rec.heard.includes(i)) ? 'spent' : 'open';
+  if (def.answers.length > 0 && def.answers.every((_, i) => rec.heard.includes(i))) return 'spent';
+  return def.ends?.hours !== undefined && hours !== undefined && hours - rec.at >= def.ends.hours ? 'cold' : 'open';
 }
 
-/** Give the hero a lead; false if they had it already (or there is no such lead). */
-export function giveLead(state: LeadsState, defs: Record<string, LeadDef>, id: string, hours: number): boolean {
+/** Give the hero a lead; false if they had it already (or there is no such lead). `first`: what they know first, if not the lead's own line (an overheard one). */
+export function giveLead(state: LeadsState, defs: Record<string, LeadDef>, id: string, hours: number, first?: string): boolean {
   const def = defs[id];
   if (!def || state[id]) return false;
-  state[id] = { lines: [def.know], heard: [], at: hours };
+  state[id] = { lines: [first ?? def.know], heard: [], at: hours };
   return true;
+}
+
+/**
+ * Two people standing together: what one of them says of a lead the hero hasn't got, if anything (the first lead with
+ * a line for either of them). Who says it, and the line; whether the hero hears it is the world's to say.
+ */
+export function overheardLine(state: LeadsState, defs: Record<string, LeadDef>, a: LeadPerson, b: LeadPerson): { lead: string; by: string; say: string } | null {
+  for (const def of Object.values(defs)) {
+    if (state[def.id] || !def.overheard) continue;
+    for (const o of def.overheard) {
+      const by = caresMatch(o.who, a) ? a : caresMatch(o.who, b) ? b : null;
+      if (by) return { lead: def.id, by: by.id, say: o.say };
+    }
+  }
+  return null;
 }
 
 /** The answer this person would give about a lead that they haven't given yet, as its index; -1 if none. */
@@ -117,16 +142,16 @@ export function answerFor(def: LeadDef, rec: LeadRecord, p: LeadPerson): number 
 }
 
 /** The leads this person can be asked about now: open, and they have an answer not yet heard. */
-export function leadsToAsk(state: LeadsState, defs: Record<string, LeadDef>, flags: Record<string, boolean>, p: LeadPerson): LeadDef[] {
+export function leadsToAsk(state: LeadsState, defs: Record<string, LeadDef>, flags: Record<string, boolean>, p: LeadPerson, hours?: number): LeadDef[] {
   return Object.keys(state)
     .map((id) => defs[id])
-    .filter((d): d is LeadDef => !!d && leadStatus(d, state[d.id], flags) === 'open' && answerFor(d, state[d.id], p) >= 0);
+    .filter((d): d is LeadDef => !!d && leadStatus(d, state[d.id], flags, hours) === 'open' && answerFor(d, state[d.id], p) >= 0);
 }
 
 /** The leads that can be asked about with anyone: every open one (most people just don't know). */
-export function openLeads(state: LeadsState, defs: Record<string, LeadDef>, flags: Record<string, boolean>): LeadDef[] {
+export function openLeads(state: LeadsState, defs: Record<string, LeadDef>, flags: Record<string, boolean>, hours?: number): LeadDef[] {
   return Object.entries(state)
-    .filter(([id, r]) => defs[id] && leadStatus(defs[id], r, flags) === 'open')
+    .filter(([id, r]) => defs[id] && leadStatus(defs[id], r, flags, hours) === 'open')
     .sort((a, b) => b[1].at - a[1].at)
     .map(([id]) => defs[id]);
 }
@@ -224,6 +249,10 @@ export function leadProblems(defs: Record<string, LeadDef>): string[] {
       if (a.next && !defs[a.next]) out.push(`lead ${d.id}: answer ${i + 1} hands over ${a.next}, which is not a lead`);
       if (!a.say.length) out.push(`lead ${d.id}: answer ${i + 1} says nothing`);
       if (a.coax && !a.coax.reluctant) out.push(`lead ${d.id}: answer ${i + 1} holds back but says nothing while it does`);
+    });
+    (d.overheard ?? []).forEach((o, i) => {
+      if (!o.who.person && !o.who.is) out.push(`lead ${d.id}: overheard line ${i + 1} is said by nobody`);
+      if (!o.say) out.push(`lead ${d.id}: overheard line ${i + 1} says nothing`);
     });
     if (d.study) {
       if (d.study.skills.some((s) => s.startsWith('attr:'))) out.push(`lead ${d.id}: a study rolls knowledge skills, not attributes (Wisdom is never rolled)`);

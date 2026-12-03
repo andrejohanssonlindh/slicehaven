@@ -35,7 +35,7 @@ export function makeJournal(world: () => SpikeWorld): Journal {
       return;
     }
     const easy = loadSettings().difficulty === 'easy';
-    const statusName = { open: '', solved: t('journal.solved', 'solved'), spent: t('journal.spent', 'nothing more to learn') };
+    const statusName = { open: '', solved: t('journal.solved', 'solved'), spent: t('journal.spent', 'nothing more to learn'), cold: t('journal.cold', 'gone cold') };
     for (const l of leads) {
       const box = document.createElement('section');
       box.className = `lead${l.status === 'open' ? '' : ' done'}`;

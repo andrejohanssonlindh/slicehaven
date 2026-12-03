@@ -716,6 +716,11 @@ setTimeout(() => {
   world.heroWho = { kind: hero.kind, people: hero.people, tags: hero.tags };
   world.onSpeak = (_who, name, text) => notify(`${name}: "${text}"`);
   world.onNote = (text) => notify(text);
+  // A lead overheard (B11): what was said, and the journal lights up.
+  world.onLead = (title, heard) => {
+    notify(`${heard} ${t('act.leadadded', 'Lead added: {title}.', { title })}`);
+    journal.added();
+  };
   // How dangerous the hero looks: their physique and fearsome marks (scars…); weapons shown come with items.
   world.owners.heroLook = { physique: units('attr:Kroppsbyggnad') || 10, marks: FEARSOME_MARKS.filter((m) => diceOf(hero, m).n > 0).length, weapons: 0, tags: hero.tags ?? [] };
   // Stepping into a house, or another room of it: whose it is (names on easy) and whether it is open to you.

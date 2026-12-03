@@ -70,7 +70,8 @@ Leads are built so the tenth is as easy as the first: **a lead is a data file** 
 | `answers` | What each of them says when asked: lines added to what you know, and maybe a **next lead** or a flag. An answer can **hold back** (`coax`): they must be pressed first | The old woman: "Saint Hesma. She kept the well." → next lead: *the well under the statue* |
 | `study` | What a knowledge skill reads from the thing itself: skills, how hard, what's true, and a plausible wrong read | Occultism or cultural knowledge, hard: the key is a well-key; she faces west |
 | `opens` | Tries it puts on the table, on people or things, through the frame (verbs and skill hooks as they are) | *Search the statue's base* |
-| `ends` | When it's solved, spent or gone cold: a flag, everyone asked, an hour passed | Solved when the door is opened |
+| `overheard` | Lines people say of it among themselves, and who says them (a kind or facet, or one person). Two people standing together, within the hero's hearing (about 7 m for an ordinary ear, less through a wall), hand it over: the line is the first thing you know. *(Built 2026-12-03.)* | Any villager: "Fresh wildflowers at the stone woman's feet again…" |
+| `ends` | When it's solved, spent or gone cold: a flag (`flag`), everyone asked, or so many world hours after you got it (`hours`, built 2026-12-03; greyed "gone cold" in the journal) | Solved when the door is opened |
 
 **What a lead needs from the engine is small and fixed:** a lead record in the save and the journal. *Gives a lead* is an outcome (`{ lead: id }`, beside `flag`) and *has a lead* is an opening (`{ lead: id }`), so any verb, hook, talk answer or quest can give one or need one. Curiosities to find are kinds of thing (a statue, a cairn, a ruin), placed by hand or scattered by a map rule. A new *way in* (overheard lines, say) is added once and then every lead can use it.
 

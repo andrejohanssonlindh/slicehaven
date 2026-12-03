@@ -1,6 +1,10 @@
 import { LEADS } from '../../content/leads';
 import type { ActTarget } from '../../core/world3d/actions';
-import { type Cares, type LeadStatus, giveLead, leadStatus } from '../../core/world3d/leads';
+import { type Cares, type LeadStatus, giveLead, leadStatus, overheardLine } from '../../core/world3d/leads';
+import { hears } from '../../core/world3d/perceive';
+
+/** How far two people talking among themselves are heard by an ordinary ear, metres (a quiet voice). */
+const VOICE = 7;
 import { placedId } from '../../core/world3d/state';
 import type { SpikeWorld } from './index';
 
@@ -28,6 +32,24 @@ export class Journal {
   }
 
   /**
+   * Two of the map's people standing together (the word-spreading pairs): if one says something of a lead the hero
+   * hasn't got, and the hero is within hearing (an ordinary voice, `VOICE` m for an ordinary ear; less through a wall),
+   * the line is heard and the lead given, the line as the first thing known. Who said it and the lead's title, or null.
+   */
+  overhear(a: string, b: string): { by: string; say: string; title: string } | null {
+    const w = this.w, pa = w.talking.talkPerson(a), pb = w.talking.talkPerson(b);
+    if (!pa || !pb) return null;
+    const o = overheardLine(w.leads, LEADS, pa, pb);
+    const speaker = o ? w.cast.find((c) => c.who.id === o.by)?.mind.actor : null;
+    if (!o || !speaker) return null;
+    const hero = { x: w.hero.x, z: w.hero.z, house: w.hero.house, level: w.hero.stair ? 0 : w.hero.level };
+    const voice = { x: speaker.x, z: speaker.z, house: speaker.house, level: speaker.level, loud: VOICE, kind: 'talk', by: o.by };
+    if (!hears(hero, w.alertness, voice)) return null;
+    giveLead(w.leads, LEADS, o.lead, w.worldHours, `Overheard: ${o.say}`);
+    return { by: o.by, say: o.say, title: LEADS[o.lead].title };
+  }
+
+  /**
    * The hero looks at a thing (taps it): if it carries a lead, they get it (if they hadn't). The lead's title, what it
    * says of the thing (its first line, to show as the look), and whether it was new; null for a thing with no lead.
    */
@@ -44,6 +66,6 @@ export class Journal {
       .filter(([id]) => LEADS[id])
       .sort((a, b) => b[1].at - a[1].at)
       // (Who might care: those whose answer has not been heard yet.)
-      .map(([id, r]) => ({ id, title: LEADS[id].title, lines: [...r.lines], status: leadStatus(LEADS[id], r, this.w.flags), cares: LEADS[id].answers.filter((_, i) => !r.heard.includes(i)).map((a) => a.who) }));
+      .map(([id, r]) => ({ id, title: LEADS[id].title, lines: [...r.lines], status: leadStatus(LEADS[id], r, this.w.flags, this.w.worldHours), cares: LEADS[id].answers.filter((_, i) => !r.heard.includes(i)).map((a) => a.who) }));
   }
 }

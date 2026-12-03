@@ -6,7 +6,9 @@ const lead: LeadDef = {
   title: 'The statue by the west road',
   know: 'A weathered stone woman by the west road, holding out a key. Someone has left wildflowers at her feet.',
   ask: 'Ask {name} about the statue by the road',
-  from: 'Looking at the statue at the west end of the Hamlet.',
+  from: 'Looking at the statue at the west end of the Hamlet; or overheard from villagers standing together.',
+  // (Overheard, B11: any of the Hamlet's humans may wonder about it to a neighbour.)
+  overheard: [{ who: { is: 'human' }, say: '"Fresh wildflowers at the stone woman\'s feet again, out by the west road. Who keeps bringing them?"' }],
   cares: [{ person: 'keeper' }, { is: 'job-guard' }],
   answers: [
     {

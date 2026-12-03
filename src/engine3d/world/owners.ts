@@ -188,7 +188,10 @@ export class Owners {
     },
   };
 
-  /** People standing together talk of the hero (once an hour a pair): word spreads, good or bad. */
+  /**
+   * People standing together talk of the hero (once an hour a pair): word spreads, good or bad. And of what they know:
+   * a lead's overheard line, if the hero is within hearing (B11, `journal.overhear`).
+   */
   gossip(): void {
     const w = this.w;
     const near = w.cast.filter((c) => Math.hypot(c.mind.actor.x - w.hero.x, c.mind.actor.z - w.hero.z) <= MIND_REACH);
@@ -200,6 +203,8 @@ export class Owners {
         if (w.worldHours - (this.metAt.get(key) ?? -Infinity) < 1) continue;
         this.metAt.set(key, w.worldHours);
         meet(w.standing, near[i].who.id, near[j].who.id);
+        const heard = w.journal.overhear(near[i].who.id, near[j].who.id);
+        if (heard) w.onLead?.(heard.title, `${w.talking.talkPerson(heard.by)?.name ?? heard.by}: ${heard.say}`);
       }
     }
   }

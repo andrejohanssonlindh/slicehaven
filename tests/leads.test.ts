@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEADS } from '../src/content/leads';
 import { MAPS } from '../src/content/maps';
-import { askAbout, giveLead, heldBack, leadProblems, leadStatus, leadsToAsk, studied, type LeadsState } from '../src/core/world3d/leads';
+import { askAbout, giveLead, heldBack, leadProblems, leadStatus, leadsToAsk, overheardLine, studied, type LeadsState } from '../src/core/world3d/leads';
 import { ASK_LEADS, leadAsks, talk, talkOffers, newTalkMemory, type TalkCase, type TalkPerson } from '../src/core/world3d/talk';
 import { rollableName } from '../src/content/rollables';
 import { LIBRARY } from '../src/content/skillweb';
@@ -97,5 +97,31 @@ describe('leads (B11)', () => {
       expect(studied(state, LEADS, 'statue-north', truth, 2)).toBeNull();
     }
     for (const d of Object.values(LEADS)) for (const s of d.study?.skills ?? []) expect(rollableName(s), s).not.toBe(s);
+  });
+
+  it('overheard: two people standing together say a line of a lead the hero hasn\'t got; the line is what they know first', () => {
+    const s: LeadsState = {};
+    const o = overheardLine(s, LEADS, farmer, miller)!;
+    expect(o.lead).toBe('statue-north');
+    expect(o.by).toBe('towns0');
+    expect(giveLead(s, LEADS, o.lead, 5, `Overheard: ${o.say}`)).toBe(true);
+    expect(s['statue-north'].lines[0]).toMatch(/^Overheard: .*wildflowers/);
+    // Had already: nothing more is overheard of it.
+    expect(overheardLine(s, LEADS, farmer, miller)).toBeNull();
+    // (No one who says it: a dwarf with a dwarf.)
+    expect(overheardLine({}, LEADS, { id: 'a', tags: ['dwarf'] }, { id: 'b', tags: ['dwarf'] })).toBeNull();
+  });
+
+  it('a lead with hours to it goes cold that long after it was got, unless solved; a cold lead isn\'t asked about', () => {
+    const defs = { ...LEADS, rumour: { id: 'rumour', title: 'A rumour', know: 'Something.', ask: 'Ask {name} about it', cares: [], answers: [{ who: { is: 'job-innkeeper' }, say: ['"Old news."'] }], ends: { flag: 'rumour-done', hours: 48 } } };
+    const s: LeadsState = {}, flags: Record<string, boolean> = {};
+    giveLead(s, defs, 'rumour', 10);
+    expect(leadStatus(defs.rumour, s.rumour, flags, 57)).toBe('open');
+    expect(leadStatus(defs.rumour, s.rumour, flags, 58)).toBe('cold');
+    expect(leadsToAsk(s, defs, flags, keeper, 58)).toEqual([]);
+    // (Without the world's hours, nothing goes cold.)
+    expect(leadStatus(defs.rumour, s.rumour, flags)).toBe('open');
+    flags['rumour-done'] = true;
+    expect(leadStatus(defs.rumour, s.rumour, flags, 100)).toBe('solved');
   });
 });

@@ -177,6 +177,8 @@ export class SpikeWorld {
   onSpeak: ((who: string, name: string, text: string) => void) | null = null;
   /** Told something the hero should know that no one says (a loan fell due), for the page to show. */
   onNote: ((text: string) => void) | null = null;
+  /** Told when the hero got a lead without doing anything (overheard): its title and what was heard ("Wenna: …"); the page lights the journal. */
+  onLead: ((title: string, heard: string) => void) | null = null;
 
   // --- the view ---
   /** The camera follows the hero while it walks, until the player drags the view. */

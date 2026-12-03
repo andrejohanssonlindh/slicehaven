@@ -19,6 +19,8 @@ describe('spike3d leads', () => {
     const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
     await w('(w.dayMinutes = 0, w.weather.setHour(11), w.placeHeroAt(-50, 3.5), w.heroDir = { x: 0, z: -1 }, w.facing = -Math.PI / 2, 0)');
     await page.waitForTimeout(3000);
+    // (Villagers on the green may have been overheard talking of it on the way: start from nothing.)
+    await w('(Object.keys(w.leads).forEach((k) => delete w.leads[k]), 0)');
     expect(await w('w.journal.entries.length')).toBe(0);
     // Tap the statue.
     const at = (await page.evaluate(`(() => { const w = window.spike.world; const v = w.camera.position.clone().set(-50, w.store.heightAt(-50, -0.5) + 1.4, -0.5).project(w.camera); const r = document.getElementById('view').getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; })()`)) as { x: number; y: number };
@@ -45,6 +47,27 @@ describe('spike3d leads', () => {
     await page.waitForTimeout(300);
     expect(await page.locator('#journal .lead').count()).toBe(2);
     await page.screenshot({ path: `${OUT}leads-journal.png` });
+    expect(errors).toEqual([]);
+  });
+
+  it('overheard: two villagers standing together within hearing hand the hero a lead', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=hamlet&nogov', { storage: easy });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    await page.waitForTimeout(1500);
+    // Two humans of the map, set side by side out of doors, the hero 4 m off.
+    const pair = (await w(`(() => {
+      const humans = w.cast.filter((c) => w.talking.talkPerson(c.who.id).tags.includes('human')).slice(0, 2);
+      humans.forEach((c, i) => { const a = c.mind.actor; a.x = 10 + i * 1.2; a.z = 20; a.house = null; a.level = 0; a.stair = null; a.legs = []; });
+      w.placeHeroAt(10.6, 24, 0);
+      return humans.map((c) => c.who.id);
+    })()`)) as string[];
+    expect(pair.length).toBe(2);
+    // (Start from nothing: they may have been overheard already; and they haven't met this hour.)
+    await w('(Object.keys(w.leads).forEach((k) => delete w.leads[k]), w.owners.metAt.clear(), w.owners.gossip(), 0)');
+    expect(await w('w.leads["statue-north"]?.lines[0] ?? null')).toMatch(/^Overheard: .*wildflowers/);
+    expect(await page.locator('#journal-open.new').count()).toBe(1);
+    await page.screenshot({ path: `${OUT}leads-overheard.png` });
     expect(errors).toEqual([]);
   });
 });

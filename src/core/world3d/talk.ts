@@ -137,7 +137,7 @@ const COAX_SKILLS = ['Argumentera', 'Charm', 'Berättarkonst', 'E:Vädja', 'E:Di
 /** The leads the hero can ask this person about (every open one), for the list under "Ask about something you know". */
 export function leadAsks(p: TalkPerson, c: TalkCase): Offer[] {
   if (!c.leads) return [];
-  return openLeads(c.leads.state, c.leads.defs, c.flags).map((d) => ({ id: LEAD_ASK + d.id, label: d.ask.replaceAll('{name}', p.name), skills: [], from: 'verb' as const }));
+  return openLeads(c.leads.state, c.leads.defs, c.flags, c.leads.hours).map((d) => ({ id: LEAD_ASK + d.id, label: d.ask.replaceAll('{name}', p.name), skills: [], from: 'verb' as const }));
 }
 
 /** The fitting attribute for any social try, for someone with no fitting skill (at −2D6). */

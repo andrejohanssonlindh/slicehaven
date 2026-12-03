@@ -2,6 +2,14 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Leads (B11): overheard, and gone cold
+
+- **Overheard:** a lead file can say what people say of it among themselves, and who says it. When two of the map's people stand together (the same pairs that pass word of you around, once an hour a pair) and you're within hearing, about 7 m for an ordinary ear and less through a wall, you hear the line and get the lead. What you know of it starts with what you overheard.
+- **The statue lead** now has one: any of the Hamlet's humans may say *"Fresh wildflowers at the stone woman's feet again, out by the west road. Who keeps bringing them?"* It happens often on the green, so you may get the lead before you ever see the statue.
+- **Gone cold:** a lead can say it ends so many world hours after you got it, unless it's solved. Then it is greyed in the journal ("gone cold") and no longer asked about. No lead uses this yet.
+- **Try it:** Hamlet, stand near two villagers chatting on the green.
+- Tests: 965 unit tests (2 new); the leads browser test has a second case (a pair overheard).
+
 ## 2026-12-03 — Talking (B3d): arguments over three rounds
 
 *Finishing what B3d left open: social conflicts and opposed rolls against their sheet.*
