@@ -124,7 +124,7 @@ export interface FactDef {
   id: string;
   about: string;
   /** `target` is the thing acted on, if any (embers in a hearth are a fact about the hearth). */
-  holds(at: Spot, view: WorldView, target?: ActTarget | null, world?: Pick<ActWorld, 'states' | 'things' | 'holding'>, doer?: Doer): boolean;
+  holds(at: Spot, view: WorldView, target?: ActTarget | null, world?: Pick<ActWorld, 'states' | 'things' | 'holding' | 'carried'>, doer?: Doer): boolean;
   /** Said when a gate needs it false and it is true ("You are among the houses."), and the other way round. */
   whenTrue: string;
   whenFalse: string;

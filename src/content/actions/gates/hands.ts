@@ -1,6 +1,7 @@
 import type { GateCase, GateDef } from '../../../core/world3d/actions';
 import { thingName } from '../../../core/world3d/actions';
-import { HAUL_SKILL, OVERLOAD_MAX, carriable, carryCapacity, hideable, kgText } from '../../../core/world3d/carry';
+import { OVERLOAD_MAX, carriable, hideable, kgText } from '../../../core/world3d/carry';
+import { weighing } from '../weighing';
 import { cellsOf } from '../../../core/world3d/inventory';
 
 /**
@@ -79,15 +80,27 @@ const weight: GateDef = {
   about: 'What the doer would carry, this thing with what they carry already, is within their carrying capacity (kg from Physique, Slita & släpa and build) plus what they can stagger under overloaded.',
   kind: 'requirement',
   check: (c) => {
-    const kg = kindOf(c)?.weight ?? 0;
-    const k = c.world.holding?.(c.doer.id);
-    const held = k && c.world.things.has(k) ? (c.world.things.get(k).weight ?? 0) : 0;
-    const have = c.world.carried ? c.world.carried(c.doer.id) : held;
-    const can = carryCapacity(c.doer.dice('attr:Kroppsbyggnad'), c.doer.dice(HAUL_SKILL), c.doer.load ?? 0);
+    const { kg, have, can } = weighing(c.target, c.doer, c.world);
     if (have + kg <= can + OVERLOAD_MAX) return null;
     return have > 0
       ? `The {name} is too heavy for you even overloaded: it weighs ${kgText(kg)}, you carry ${kgText(have)} already, and you can carry ${kgText(can)}.`
       : `The {name} is too heavy for you even overloaded: it weighs ${kgText(kg)}, and you can carry ${kgText(can)}.`;
+  },
+};
+
+/**
+ * Taking it up keeps the doer within their capacity, or the other way round (`over: true`): a plain pick-up then, or
+ * heaving it up with a roll (plan B6). Not offered when it doesn't hold, so only one of the two shows.
+ */
+const withinCapacity: GateDef = {
+  id: 'within-capacity',
+  about: 'Taking the thing up keeps the doer within their carrying capacity (or, with `over: true`, puts them past it).',
+  kind: 'requirement',
+  hides: true,
+  check: (c) => {
+    const over = weighing(c.target, c.doer, c.world).over > 0;
+    if (c.use.over === true) return over ? null : 'The {name} is light enough to just pick up.';
+    return over ? 'The {name} is more than you can carry: heave it up.' : null;
   },
 };
 
@@ -158,4 +171,4 @@ const holdingOwn: GateDef = {
   },
 };
 
-export default [handsFree, handForIt, aHandFree, holding, size, weight, small, hasGear, holdingOwn, packable, roomInPack, holdingPackable];
+export default [handsFree, handForIt, aHandFree, holding, size, weight, withinCapacity, small, hasGear, holdingOwn, packable, roomInPack, holdingPackable];

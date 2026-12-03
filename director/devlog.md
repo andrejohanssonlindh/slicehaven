@@ -2,6 +2,13 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Heaving up what's too heavy (B6)
+
+- A thing that keeps you within your capacity is picked up as before.
+- A thing that would put you past it shows **Heave up the …** instead: a Physique roll (or toil and haul), harder when it's more than 20 kg past. Get it up and you stagger under it (fatigue, a slower walk); fail and it stays down.
+- **Try it:** Hamlet as the shepherd, tap a sack of grain.
+- Tests: 973 unit tests (1 new); the pack and carry browser tests pass (the sack is now heaved).
+
 ## 2026-12-03 — Slower under a load (B6)
 
 - Carry more than 8 kg past your capacity and you walk slower. It gets a little worse with every kilogram, down to 60% of your pace at the most you can carry.

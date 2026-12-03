@@ -56,12 +56,28 @@ describe('carrying capacity (B6)', () => {
 
   it('lets you stagger up to 40 kg past it overloaded, and refuses more, with the weights', () => {
     expect(THINGS.get('sacks').weight).toBe(20);
-    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), world(), ACTIONS).done).toBe(true);
+    // (Past capacity it is heaved up, with a roll, not just picked up.)
+    expect(perform('verb:heave', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), world(), ACTIONS).done).toBe(true);
     const laden = { ...world(), carried: () => 40 };
-    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), laden, ACTIONS))
+    expect(perform('verb:heave', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), laden, ACTIONS))
       .toMatchObject({ done: false, reason: 'The sacks is too heavy for you even overloaded: it weighs 20 kg, you carry 40 kg already, and you can carry 17 kg.' });
     // (Toil and haul lifts the limit with the capacity.)
-    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }, { n: 4, mod: 0 }), laden, ACTIONS).done).toBe(true);
+    expect(perform('verb:heave', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }, { n: 4, mod: 0 }), laden, ACTIONS).done).toBe(true);
+  });
+
+  it('within capacity a thing is picked up; past it, heaved up with a Physique roll, harder far past', () => {
+    const ids = (d: { n: number; mod: number }, w = world()) => offers(piece('sacks'), piece('sacks'), body(d), w, ACTIONS).map((o) => o.id);
+    // A strong back (6D6: 30 kg) picks the sacks up; the shepherd's 3D6+2 (17 kg) must heave.
+    expect(ids({ n: 6, mod: 0 })).toContain('verb:pick-up');
+    expect(ids({ n: 6, mod: 0 })).not.toContain('verb:heave');
+    expect(ids({ n: 3, mod: 2 })).toContain('verb:heave');
+    expect(ids({ n: 3, mod: 2 })).not.toContain('verb:pick-up');
+    const r = perform('verb:heave', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), world(), ACTIONS);
+    expect(r.skill).toBe('attr:Kroppsbyggnad');
+    // 20 kg on top of 20 carried is 23 past 17: much harder.
+    const near = perform('verb:heave', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), world(), ACTIONS).roll!.target!;
+    const far = perform('verb:heave', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), { ...world(), carried: () => 20 }, ACTIONS).roll!.target!;
+    expect(far - near).toBe(4);
   });
 
   it('every kilogram over is a load point; load gives base fatigue on the rules\' scale', () => {

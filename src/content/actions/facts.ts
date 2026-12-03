@@ -1,4 +1,5 @@
 import type { FactDef } from '../../core/world3d/actions';
+import { HEAVE_HARD, weighing } from './weighing';
 
 /**
  * Facts about a spot that gates and rolls ask: true or false there. A gate names them (`place`: "not among the
@@ -50,6 +51,13 @@ export const FACTS: FactDef[] = [
     holds: (_at, _view, target, world) => !!target && !!world && (world.things.get(target.kind).toughness ?? 0) >= 15,
     whenTrue: 'Not something this sturdy.',
     whenFalse: 'Only something sturdy.',
+  },
+  {
+    id: 'far-over-capacity',
+    about: `Taking the thing up would put the doer more than ${HEAVE_HARD} kg past what they can carry (plan B6).`,
+    holds: (_at, _view, target, world, doer) => !!target && !!world && !!doer && weighing(target, doer, world).over > HEAVE_HARD,
+    whenTrue: 'Not something this far past what you can carry.',
+    whenFalse: 'Only something far past what you can carry.',
   },
   {
     id: 'flimsy',

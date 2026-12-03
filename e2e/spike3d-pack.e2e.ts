@@ -91,8 +91,13 @@ describe('spike3d pack', () => {
     expect(t).not.toBeNull();
     const hero = '{ id: "hero", dice: (s) => window.spike.hero.dice[s] ?? { n: 0, mod: 0 } }';
     await w(`(w.placeHeroAt(${t!.x}, ${t!.z}, ${t!.level}), 0)`);
-    const r = (await w(`w.acting.act('verb:pick-up', ${JSON.stringify(t)}, ${hero})`)) as { done: boolean; reason?: string };
+    // More than the shepherd can carry: not picked up but heaved up, a Physique roll (tried until it comes up).
+    const offered = (await w(`w.acting.offersFor(${JSON.stringify(t)}, ${hero}).map((o) => o.id)`)) as string[];
+    expect(offered).toContain('verb:heave');
+    expect(offered).not.toContain('verb:pick-up');
+    const r = (await w(`(() => { let r; for (let i = 0; i < 30; i++) { r = w.acting.act('verb:heave', ${JSON.stringify(t)}, ${hero}); if (r.success) break; } return r; })()`)) as { done: boolean; success?: boolean; reason?: string };
     expect(r.reason ?? '').toBe('');
+    expect(r.success).toBe(true);
     expect(await w('w.pack.loadPoints')).toBeGreaterThan(0);
     await page.waitForFunction(() => ((window as any).spike.world.hurt.hero?.baseFatigue ?? 0) > 0, undefined, { timeout: 5_000 });
     await page.screenshot({ path: `${OUT}pack-overloaded.png` });
