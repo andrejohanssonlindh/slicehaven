@@ -2,7 +2,8 @@ import type * as THREE from 'three';
 import { THINGS } from '../../content/things';
 import { PERSON_KINDS } from '../../content/people';
 import { orderly } from '../../content/people/order';
-import { type Loose, type LooseSpot, type Stage, actOfStage, stageOf, stray, turnedHalf, worthOf } from '../../core/world3d/carry';
+import { type Loose, type LooseSpot, type Stage, actOfStage, loadFatigue, stageOf, stray, turnedHalf, worthOf } from '../../core/world3d/carry';
+import { unhurt } from '../../core/damage';
 import { type ActTarget, thingName } from '../../core/world3d/actions';
 import { type ActKind, type Wrong, hasLeave, mayDo, shiftRegard, weightOf } from '../../core/world3d/standing';
 import { pieceId, placedId } from '../../core/world3d/state';
@@ -353,6 +354,21 @@ export class Carrying {
     if (this.carry.held === id) return this.w.heroSpot();
     const m = l.by ? this.w.cast.find((c) => c.who.id === l.by)?.mind.actor : null;
     return m ? { x: m.x, z: m.z, house: m.house, level: m.stair ? 0 : m.level } : null;
+  }
+
+  /**
+   * What the hero carries past their capacity weighs on them (B6): their base fatigue follows the load (rest can't take
+   * fatigue below it), and the page is told when it changes.
+   */
+  checkLoad(): void {
+    const w = this.w, load = w.pack.loadPoints, base = loadFatigue(load);
+    const was = w.hurt.hero?.baseFatigue ?? 0;
+    if (base === was) return;
+    w.hurt.hero ??= unhurt();
+    w.hurt.hero.baseFatigue = base;
+    w.onNote?.(base > was
+      ? `You carry more than you can: ${load} kg over. Base fatigue ${base} while you carry it.`
+      : base ? `Lighter: base fatigue ${base} from what you carry.` : 'You carry no more than you can.');
   }
 
   /**

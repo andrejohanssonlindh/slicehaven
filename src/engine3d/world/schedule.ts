@@ -141,6 +141,7 @@ export class Schedule {
       w.owners.checkTrespass();
       w.carrying.checkCarry();
       w.carrying.checkLoans();
+      w.carrying.checkLoad();
       w.carrying.findStrays();
       // (Views fade back toward nothing, a little each world day: Q44.)
       fadeStanding(w.standing, w.weather.day, w.culture);

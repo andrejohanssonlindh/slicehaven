@@ -709,6 +709,8 @@ setTimeout(() => {
   // shown on easy (the dice, and how sharp it is), rolled unseen otherwise.
   const units = (id: string): number => { const d = diceOf(hero, id); return d.n * 4 + d.mod; };
   if (units('attr:Vaksamhet') > 0) world.alertness = units('attr:Vaksamhet');
+  // What the hero carries without load (B6): past it, every kilogram is a load point.
+  world.heroCapacity = carryCapacity(diceOf(hero, 'attr:Kroppsbyggnad'), diceOf(hero, HAUL_SKILL), hero.load ?? 0);
   world.senses.darkSight = Math.min(1, units('F:Mörkersyn') / 12);
   world.senses.showSenses = loadSettings().difficulty === 'easy';
   world.fights.restMinutes = DIFFICULTY_RULES[loadSettings().difficulty].restMinutes;

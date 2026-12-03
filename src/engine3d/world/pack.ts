@@ -1,6 +1,6 @@
 import { THINGS } from '../../content/things';
 import { HERO_KIT } from '../../content/things/kit';
-import { type Loose, onHero } from '../../core/world3d/carry';
+import { type Loose, loadPoints, onHero } from '../../core/world3d/carry';
 import {
   type AddonDef, type Grid, type PackItem, type PackSpot, type Side, type Turn,
   SIDE, autoPack, cellsOf, findSpot, fits, freeSide, gridsOf,
@@ -84,6 +84,11 @@ export class Pack {
     let kg = 0;
     for (const l of Object.values(this.carry.loose)) if (onHero(l) && THINGS.has(l.kind)) kg += THINGS.get(l.kind).weight ?? 0;
     return Math.round(kg * 100) / 100;
+  }
+
+  /** The hero's load points from carrying: a point for every kilogram over what they can carry (B6). */
+  get loadPoints(): number {
+    return loadPoints(this.carriedKg, this.w.heroCapacity);
   }
 
   /** The kinds of everything the hero carries (held, stowed, packed): tools among them help rolls (B6, `core/world3d/tools.ts`). */

@@ -44,6 +44,23 @@ export function carryCapacity(physique: { n: number; mod: number }, haul: { n: n
   return kgOfDice(physique) + kgOfDice(haul) / 2 + Math.max(0, -load);
 }
 
+/** How far past their capacity anyone can stagger under a load, kg (the load table we use ends at 40 points). */
+export const OVERLOAD_MAX = 40;
+
+/** Load points from carrying (plan B6): a point for every kilogram (begun) over what they can carry. */
+export const loadPoints = (kg: number, capacity: number): number => Math.max(0, Math.ceil(kg - capacity - 1e-9));
+
+/**
+ * Base fatigue from load, the rules' scale (the same armour uses): 0–8 none, 9–16 one, 17–24 two, 25–32 four, 33–40
+ * six, then two more for every 8. Fatigue doesn't rest away below it while the load lasts.
+ */
+export function loadFatigue(load: number): number {
+  if (load <= 8) return 0;
+  if (load <= 16) return 1;
+  if (load <= 24) return 2;
+  return 4 + 2 * Math.ceil((load - 32) / 8);
+}
+
 /** Kilograms in a line: "17 kg", "0.5 kg", "10.5 kg". */
 export const kgText = (kg: number): string => `${Math.round(kg * 10) / 10} kg`;
 

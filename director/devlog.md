@@ -2,6 +2,17 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Items (B6): carrying too much
+
+*Waiting since the first B6 slice: "until fatigue comes, nothing over capacity can be carried." Fatigue came with the fights.*
+
+- **You can now pick up more than you can carry**, up to 40 kg past it. Every kilogram over is a **load point**, on the same scale the rules use for armour.
+- **Base fatigue** follows the load: 1 at 9 points, 2 at 17, 4 at 25, 6 at 33, then two more every 8. Rest can't bring your fatigue below it while you carry the load. The You sheet shows it as fatigue "from what you carry and wear", and a note says when it starts and stops.
+- **In a fight**, load takes dice off dodging and running: −1D6 at 17 points, −2D6 at 25.
+- **Try it:** Hamlet, find the sacks of grain (20 kg) and pick them up with the default shepherd; then tap **You**.
+- **Not yet:** walking slower under load; load on climbing and the like outside fights (wounds don't count there yet either).
+- Tests: 970 unit tests (1 new, 1 changed); a new browser test (the sack, then put down).
+
 ## 2026-12-03 — Items (B6): tools that help
 
 - **Your equipment bundles now do something.** Carried anywhere on you, a bundle adds **+2** to the rolls it fits, as the rules give helpful equipment a bonus. Two different tools add up (+4 is +1D6); two of the same help once.

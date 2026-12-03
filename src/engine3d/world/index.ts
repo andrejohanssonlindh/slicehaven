@@ -158,6 +158,8 @@ export class SpikeWorld {
   heroWho: Visitor = {};
   /** The hero's Alertness attribute: how far and how wide they see (see `core/world3d/vision.ts`). */
   alertness = 10;
+  /** What the hero can carry without load, kg (`carryCapacity`, from their sheet; the page sets it). Past it, load points (B6). */
+  heroCapacity = 17;
   /** The shape of the hero's sight now. */
   spec: VisionSpec = visionOf({ alertness: 10 });
   /** The way the hero faces, radians (atan2(z, x)), eased toward the way they walk. */

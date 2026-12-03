@@ -41,7 +41,7 @@ export function itemOf(id: string, kind: string): FightItem | null {
 /** Is the hand for this item free (the left for a shield, the right for anything else)? */
 export const slotFree = (f: Fighter, item: FightItem): boolean => (item.shield ? !f.shield : !f.weapon);
 
-/** The hero as a fighter: their sheet, what they hold, no armour yet (the hero has none in the world). */
+/** The hero as a fighter: their sheet, what they hold, no armour yet (the hero has none in the world); what they carry past their capacity is load (B6). */
 export function heroFighter(w: SpikeWorld, hero: Hero, at: { x: number; z: number }): Fighter {
   const phys = hero.dice['attr:Kroppsbyggnad'] ?? { n: 2, mod: 0 };
   const held = w.gear.wieldedBy('hero');
@@ -49,7 +49,7 @@ export function heroFighter(w: SpikeWorld, hero: Hero, at: { x: number; z: numbe
   const sh = w.gear.shieldOf('hero');
   return {
     id: 'hero', side: 0, x: at.x, z: at.z, pools: Object.fromEntries(FIGHT_IDS.map((id) => [id, hero.dice[id] ?? { n: 0, mod: 0 }])),
-    physique: phys, baseDamage: baseDamage(units(phys)), baseArmour: baseArmour(units(phys)), armour: { cut: 0, crush: 0, thrust: 0 }, loadDice: 0,
+    physique: phys, baseDamage: baseDamage(units(phys)), baseArmour: baseArmour(units(phys)), armour: { cut: 0, crush: 0, thrust: 0 }, loadDice: loadDiceOf(w.pack.loadPoints),
     weapon: held && row ? { id: held.id, weapon: row } : null, shield: sh ? itemOf(sh.id, sh.kind) : null, injuries: w.fights.injuriesOf('hero') ?? unhurt(), drew: false,
     belt: w.gear.stowed.flatMap((s) => { const it = itemOf(s.id, s.kind); return it && it.weapon?.sv !== IMPROVISED ? [it] : []; }),
   };

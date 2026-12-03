@@ -1,6 +1,6 @@
 import type { GateCase, GateDef } from '../../../core/world3d/actions';
 import { thingName } from '../../../core/world3d/actions';
-import { HAUL_SKILL, carriable, carryCapacity, hideable, kgText } from '../../../core/world3d/carry';
+import { HAUL_SKILL, OVERLOAD_MAX, carriable, carryCapacity, hideable, kgText } from '../../../core/world3d/carry';
 import { cellsOf } from '../../../core/world3d/inventory';
 
 /**
@@ -70,12 +70,13 @@ const size: GateDef = {
 };
 
 /**
- * Within what the doer can carry (plan B6, `carryCapacity`): what they hold already and this together. Until fatigue
- * comes nothing over it can be carried; refused with both weights.
+ * Within what the doer can stagger under (plan B6, `carryCapacity`): what they carry already and this together, at
+ * most `OVERLOAD_MAX` kg past their capacity. Past capacity every kilogram is a load point (base fatigue, dice off
+ * moving in a fight); past that, refused with the weights.
  */
 const weight: GateDef = {
   id: 'weight',
-  about: 'What the doer would carry, this thing with what they hold, is within their carrying capacity (kg from Physique, Slita & släpa and build).',
+  about: 'What the doer would carry, this thing with what they carry already, is within their carrying capacity (kg from Physique, Slita & släpa and build) plus what they can stagger under overloaded.',
   kind: 'requirement',
   check: (c) => {
     const kg = kindOf(c)?.weight ?? 0;
@@ -83,10 +84,10 @@ const weight: GateDef = {
     const held = k && c.world.things.has(k) ? (c.world.things.get(k).weight ?? 0) : 0;
     const have = c.world.carried ? c.world.carried(c.doer.id) : held;
     const can = carryCapacity(c.doer.dice('attr:Kroppsbyggnad'), c.doer.dice(HAUL_SKILL), c.doer.load ?? 0);
-    if (have + kg <= can) return null;
+    if (have + kg <= can + OVERLOAD_MAX) return null;
     return have > 0
-      ? `The {name} is too heavy for you: it weighs ${kgText(kg)}, you carry ${kgText(have)} already, and you can carry ${kgText(can)}.`
-      : `The {name} is too heavy for you: it weighs ${kgText(kg)}, and you can carry ${kgText(can)}.`;
+      ? `The {name} is too heavy for you even overloaded: it weighs ${kgText(kg)}, you carry ${kgText(have)} already, and you can carry ${kgText(can)}.`
+      : `The {name} is too heavy for you even overloaded: it weighs ${kgText(kg)}, and you can carry ${kgText(can)}.`;
   },
 };
 

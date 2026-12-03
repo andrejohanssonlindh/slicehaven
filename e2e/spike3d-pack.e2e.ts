@@ -78,4 +78,26 @@ describe('spike3d pack', () => {
     expect(await w(`w.carry.loose[${JSON.stringify(pouch)}].fitted`)).toBe('left');
     expect(errors).toEqual([]);
   }, 180_000);
+
+  it('a sack of grain on top of the kit is more than the shepherd can carry: load, base fatigue, gone when it is put down', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=hamlet&nogov', { storage: easy });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    await page.waitForTimeout(1500);
+    const t = (await w(`(() => {
+      for (const hs of w.houses) for (const g of hs.furniture) { const t = w.acting.targetOf(g); if (t.kind === 'sacks') return t; }
+      return null;
+    })()`)) as { x: number; z: number; level: number } | null;
+    expect(t).not.toBeNull();
+    const hero = '{ id: "hero", dice: (s) => window.spike.hero.dice[s] ?? { n: 0, mod: 0 } }';
+    await w(`(w.placeHeroAt(${t!.x}, ${t!.z}, ${t!.level}), 0)`);
+    const r = (await w(`w.acting.act('verb:pick-up', ${JSON.stringify(t)}, ${hero})`)) as { done: boolean; reason?: string };
+    expect(r.reason ?? '').toBe('');
+    expect(await w('w.pack.loadPoints')).toBeGreaterThan(0);
+    await page.waitForFunction(() => ((window as any).spike.world.hurt.hero?.baseFatigue ?? 0) > 0, undefined, { timeout: 5_000 });
+    await page.screenshot({ path: `${OUT}pack-overloaded.png` });
+    await w(`(w.acting.act('verb:put-down', null, ${hero}), 0)`);
+    await page.waitForFunction(() => ((window as any).spike.world.hurt.hero?.baseFatigue ?? 0) === 0, undefined, { timeout: 5_000 });
+    expect(errors).toEqual([]);
+  });
 });

@@ -36,6 +36,6 @@
 - **Better or poorer tools** (finer gear +1D6, makeshift −1D6), tools a task needs (surgery without instruments hurts), and tools in argument rounds.
 - **Weapons in the grid and on straps:** a weapon strap as an add-on, a quiver. Today, weapons you own are carried "on you" outside the grid, as before.
 - **Taking off the pack** and putting it down, and containers (a chest) as grids you open.
-- **Over capacity → base fatigue**, once fatigue from load comes (the carried-weight rule wasn't found, so we start without it). Until then, nothing over capacity can be picked up.
+- ~~Over capacity → base fatigue~~ **built 2026-12-03:** past your capacity every kilogram is a load point on the rules' scale (the one armour uses): base fatigue 1 at 9 points, 2 at 17, 4 at 25, 6 at 33, then two more every 8; rest can't take fatigue below it while you carry it. In a fight, load takes dice off dodging and running (−1D6 at 17, −2D6 at 25). You can stagger under up to 40 kg past your capacity; more is refused. A note says when it starts and ends; the You sheet shows it as fatigue "from what you carry and wear". **Not yet:** a slower walk, and load on movement rolls outside fights (wound penalties aren't applied there either).
 - **Lifting** something heavy is a Physique roll.
 - Pictures of items instead of coloured shapes, when the art style is set.

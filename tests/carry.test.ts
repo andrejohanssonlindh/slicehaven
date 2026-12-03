@@ -5,7 +5,7 @@ import { LIBRARY } from '../src/content/skillweb';
 import { THINGS } from '../src/content/things';
 import { Rng } from '../src/core/rng';
 import { type ActTarget, type ActWorld, type Doer, offers, perform } from '../src/core/world3d/actions';
-import { HAUL_SKILL, aHandFree, actOfStage, carriable, handFor, carryCapacity, hideable, returnedRegard, stageOf, stray, turnedHalf, wealthOf, worthOf } from '../src/core/world3d/carry';
+import { HAUL_SKILL, aHandFree, actOfStage, carriable, handFor, carryCapacity, hideable, loadFatigue, loadPoints, returnedRegard, stageOf, stray, turnedHalf, wealthOf, worthOf } from '../src/core/world3d/carry';
 import type { Dice } from '../src/core/checks';
 import { rollSheet, sheetSpan } from '../src/core/npcsheet';
 import { modelOf } from '../src/core/world3d/things';
@@ -54,12 +54,19 @@ describe('carrying capacity (B6)', () => {
     expect(carryCapacity({ n: 3, mod: 2 }, { n: 0, mod: 0 }, 8)).toBe(17);
   });
 
-  it('refuses what is over it, with both weights; toil and haul and a dwarf\'s build lift it', () => {
+  it('lets you stagger up to 40 kg past it overloaded, and refuses more, with the weights', () => {
     expect(THINGS.get('sacks').weight).toBe(20);
-    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), world(), ACTIONS))
-      .toMatchObject({ done: false, reason: 'The sacks is too heavy for you: it weighs 20 kg, and you can carry 17 kg.' });
-    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }, { n: 4, mod: 0 }), world(), ACTIONS).done).toBe(true);
-    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }, { n: 0, mod: 0 }, -8), world(), ACTIONS).done).toBe(true);
+    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), world(), ACTIONS).done).toBe(true);
+    const laden = { ...world(), carried: () => 40 };
+    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }), laden, ACTIONS))
+      .toMatchObject({ done: false, reason: 'The sacks is too heavy for you even overloaded: it weighs 20 kg, you carry 40 kg already, and you can carry 17 kg.' });
+    // (Toil and haul lifts the limit with the capacity.)
+    expect(perform('verb:pick-up', piece('sacks'), piece('sacks'), body({ n: 3, mod: 2 }, { n: 4, mod: 0 }), laden, ACTIONS).done).toBe(true);
+  });
+
+  it('every kilogram over is a load point; load gives base fatigue on the rules\' scale', () => {
+    expect([loadPoints(17, 17), loadPoints(17.2, 17), loadPoints(37, 17)]).toEqual([0, 1, 20]);
+    expect([0, 8, 9, 16, 17, 24, 25, 32, 33, 40, 41, 48, 49].map(loadFatigue)).toEqual([0, 0, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 10]);
   });
 
   it('every takeable kind has a weight', () => {
