@@ -57,9 +57,10 @@ export interface Mind {
   tidy?: { thing: string };
   /**
    * Something burning near them (plan B7): what, and whether they go to put it out (it's their household's, or
-   * they're bold) or keep away. The condition `fire` asks it; the world sets it while the fire lasts.
+   * they're bold) or keep away; for those who fight it, a bucket near at hand to fetch first, if there is one. The
+   * condition `fire` asks it; the world sets it while the fire lasts.
    */
-  fire?: { thing: ActTarget; fight: boolean };
+  fire?: { thing: ActTarget; fight: boolean; bucket?: ActTarget };
 }
 
 /** Let `dt` seconds pass on an answer: it ends when its time is up. */
@@ -92,6 +93,10 @@ export interface Acts {
   /** This person lifts it (false if it is gone, or in someone else's hands), and puts it down where it belongs. */
   lift?(mind: Mind, id: string): boolean;
   putHome?(mind: Mind, id: string): void;
+  /** This person takes up a thing where it stands or lies (a bucket against a fire, plan B7); false if it can't be had. */
+  fetch?(mind: Mind, t: ActTarget): boolean;
+  /** The kind of what this person holds, or null. */
+  holds?(mind: Mind): string | null;
 }
 
 /** A spot as a walker goes to it. */

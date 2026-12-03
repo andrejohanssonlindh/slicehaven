@@ -45,7 +45,8 @@ The rules already have most of this **for people**, from the fight rules: *ignit
 - Anyone of the map within 10 m of something burning, on the same floor, drops what they're doing (a line at the top of everyone's day, as answering a wrong is).
 - **Whose it is, and the bold** (temper 1 or more: dwarves, tiraks, guards) walk up to a metre from it and beat at the flames every round with their own sheet until it's out. The rest keep about 8 m off, facing it.
 - When it's out, back to their day. The numbers (10 m, temper 1) are in `content/effects/burning.ts`.
-- **Not yet:** fetching a bucket first, calling others to help, fleeing a fire that spreads toward them, blaming whoever set it (it's a wrong already when *seen*).
+- **Fetching a bucket (built 2026-12-03):** who goes to fight it first takes up a bucket standing free within 12 m on their floor, if their hands are empty, and beats at the flames with water at hand (+3D6). When it's out they set the bucket down where they stand; their household brings it home like any stray.
+- **Not yet:** calling others to help, fleeing a fire that spreads toward them, blaming whoever set it (it's a wrong already when *seen*).
 
 ## Next slices (not built)
 1. **Fear and other effects on the mind** with B8f and magic (B9): a spell is an ability that applies effects.

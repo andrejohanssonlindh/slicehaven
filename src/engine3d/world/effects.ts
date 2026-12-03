@@ -10,6 +10,7 @@ import { t } from '../../i18n';
 import { Rng } from '../../core/rng';
 import type { SpikeWorld } from './index';
 import type { Tagged, Torch } from './types';
+import type { ActTarget } from '../../core/world3d/actions';
 
 /**
  * Effects on what stands (plan B7; rules `core/world3d/effects.ts`, design director/design/effects.md): every round of
@@ -110,9 +111,15 @@ export class Effects {
     this.peopleRound(fires);
   }
 
-  /** The map's people near something burning react to it (the line `fire` → `firefight`): theirs or they're bold, they fight it; else they keep away. */
+  /**
+   * The map's people near something burning react to it (the line `fire` → `firefight`): theirs or they're bold, they
+   * fight it, fetching a bucket first if one stands near; else they keep away. When it's out, a bucket fetched for it
+   * is set down where they stand (their household brings it home, as any stray).
+   */
   private noticeFires(ablaze: Burnable[]): void {
-    for (const c of this.w.cast) {
+    const w = this.w;
+    let buckets: { tag: Tagged; x: number; z: number }[] | null = null;
+    for (const c of w.cast) {
       const a = c.mind.actor;
       let near: Burnable | null = null, best = FIRE_REACTION.notice;
       for (const t of ablaze) {
@@ -121,13 +128,32 @@ export class Effects {
         if (d < best) { best = d; near = t; }
       }
       if (!near) {
-        delete c.mind.fire;
+        if (c.mind.fire) {
+          delete c.mind.fire;
+          const held = w.carrying.heldBy(c.who.id);
+          if (held && (THINGS.get(held.kind).douses ?? 0) > 0) w.carrying.setDownBy(c.who.id);
+        }
         continue;
       }
       if (c.mind.fire?.thing.id === near.id) continue;
       const theirs = !!near.house && near.house === c.mind.home;
       const bold = temperOf(PERSON_KINDS.resolve(c.who).chain) >= FIRE_REACTION.fightAt;
-      c.mind.fire = { thing: { id: near.id, kind: near.kind, x: near.x, z: near.z, level: near.level, house: near.house }, fight: theirs || bold };
+      const fight = theirs || bold;
+      // (A bucket standing free on their floor, nearest them; not one someone already took.)
+      let bucket: ActTarget | undefined;
+      if (fight && !w.carrying.heldBy(c.who.id)) {
+        buckets ??= this.standing().filter((s) => (THINGS.get(s.tag.kind).douses ?? 0) > 0).map((s) => {
+          const p = s.g.getWorldPosition(new THREE.Vector3());
+          return { tag: s.tag, x: p.x, z: p.z };
+        });
+        let bd = FIRE_REACTION.bucket;
+        for (const b of buckets) {
+          if (b.tag.house !== a.house || (b.tag.level ?? 0) !== a.level) continue;
+          const d = Math.hypot(b.x - a.x, b.z - a.z);
+          if (d < bd) { bd = d; bucket = { id: b.tag.id, kind: b.tag.kind, x: b.x, z: b.z, level: b.tag.level ?? 0, house: b.tag.house }; }
+        }
+      }
+      c.mind.fire = { thing: { id: near.id, kind: near.kind, x: near.x, z: near.z, level: near.level, house: near.house }, fight, ...(bucket ? { bucket } : {}) };
     }
   }
 

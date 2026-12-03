@@ -143,7 +143,7 @@ export class Acting {
       carried: (doer) => (doer === 'hero' ? w.pack.carriedKg : 0),
       packRoom: (doer, kind) => doer === 'hero' && w.pack.hasRoom(kind),
       carriedKinds: (doer) => (doer === 'hero' ? w.pack.carriedKinds : []),
-      holding: (doer) => (doer === 'hero' ? w.carrying.holding : null),
+      holding: (doer) => (doer === 'hero' ? w.carrying.holding : w.carrying.heldBy(doer)?.kind ?? null),
       stowed: (doer) => (doer === 'hero' ? gear.stowed.map((s) => s.kind) : []),
       handFor: (doer, kind) => (doer === 'hero' ? gear.handFor(kind) : null),
       aHandFree: (doer) => doer === 'hero' && gear.aHandFree(),
@@ -247,5 +247,8 @@ export class Acting {
     putHome: (mind, id) => {
       if (this.w.carry.loose[id]?.by === mind.id) this.w.carrying.sendHome(id);
     },
+    // A bucket fetched against a fire (B7).
+    fetch: (mind, t) => this.w.carrying.liftFor(mind.id, t),
+    holds: (mind) => this.w.carrying.heldBy(mind.id)?.kind ?? null,
   };
 }

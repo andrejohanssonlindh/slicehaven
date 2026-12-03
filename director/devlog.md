@@ -2,6 +2,14 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — A bucket against the fire (B7)
+
+- Someone who goes to fight a fire first takes up a bucket standing free near them (within 12 m, same floor), if their hands are empty. The water gives +3D6 on their tries at the flames.
+- Once it's out, they set the bucket down where they stand, and their household brings it home like any stray.
+- The map's people can now hold a placed thing in their arms (until now they could only carry loose things home).
+- **Try it:** set a stool alight in a home with people in it, then watch.
+- Tests: a new browser test (a householder fetches the bucket, douses, and sets it down); the innkeeper test still passes.
+
 ## 2026-12-03 — Mending what was smashed (B7)
 
 - **Mend the …** on anything broken: a craft roll (carpenter, joiner, builder, tailor, leatherworker, ropemaker, or the expertise *patch & mend*; without one, Agility at −2D6), tricky, harder for something sturdy, half an hour either way. Craft tools help (+2).

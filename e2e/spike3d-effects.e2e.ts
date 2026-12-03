@@ -83,6 +83,37 @@ describe('spike3d effects', () => {
     expect(errors).toEqual([]);
   });
 
+  it('someone whose home is burning fetches the bucket first, puts the fire out with it, and sets it down', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    // A home with a household, a stool and a bucket on the ground floor; the hero inside (so the house stands drawn).
+    const found = (await w(`(() => {
+      for (const hs of w.houses) {
+        const id = hs.built.place.id, c = w.cast.find((x) => x.who.home === id);
+        if (!c) continue;
+        const ts = hs.furniture.map((g) => w.acting.targetOf(g)).filter((t) => t.level === 0);
+        const stool = ts.find((t) => t.kind === 'stool'), bucket = ts.find((t) => t.kind === 'bucket');
+        if (stool && bucket) return { house: id, who: c.who.id, stool, bucket };
+      }
+      return null;
+    })()`)) as { house: string; who: string; stool: { id: string; x: number; z: number }; bucket: { id: string } } | null;
+    expect(found).not.toBeNull();
+    const f = found!;
+    await w(`(w.placeHeroAt(${f.stool.x + 1}, ${f.stool.z + 1}, 0), 0)`);
+    await w(`(() => { const a = w.cast.find((c) => c.who.id === ${JSON.stringify(f.who)}).mind.actor; a.legs = []; a.stair = null; a.foot = null; a.x = ${f.stool.x + 2}; a.z = ${f.stool.z + 1.5}; a.house = ${JSON.stringify(f.house)}; a.level = 0; delete a.answer; return 0; })()`);
+    await w(`(w.states.set(${JSON.stringify(f.stool.id)}, 'stool', 'burning', 1), 0)`);
+    await w('(w.effects.round(), 0)');
+    expect(await w(`w.cast.find((c) => c.who.id === ${JSON.stringify(f.who)}).mind.fire.bucket.id`)).toBe(f.bucket.id);
+    await page.waitForFunction((a) => (window as any).spike.world.carry.loose[a.b]?.by === a.who, { b: f.bucket.id, who: f.who }, { timeout: 30_000 });
+    await page.screenshot({ path: `${OUT}fire-bucket.png` });
+    // (Keep it burning until they have doused it with the bucket in their hands.)
+    await page.waitForFunction((who) => (window as any).spike.world.acting.recentActs.some((a: { who: string; offer: string }) => a.who === who && a.offer === 'verb:douse'), f.who, { timeout: 40_000 });
+    await w(`(w.states.set(${JSON.stringify(f.stool.id)}, 'stool', 'burning', 0), w.effects.round(), 0)`);
+    expect(await w(`(() => { const l = w.carry.loose[${JSON.stringify(f.bucket.id)}]; return !l.by && !!l.at; })()`)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
   it('the innkeeper sees a stool burning in the inn and goes to put it out', async () => {
     const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
     await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });

@@ -178,6 +178,34 @@ export class Carrying {
     return true;
   }
 
+  /** Someone of the map takes up a thing where it stands or lies (a bucket against a fire, plan B7): in their arms. */
+  liftFor(by: string, t: ActTarget): boolean {
+    if (this.heldBy(by)) return false;
+    const l = this.takeFromWorld(t);
+    if (!l) return false;
+    l.by = by;
+    this.w.gear.showHeld();
+    return true;
+  }
+
+  /** What someone of the map holds (a loose thing in their arms), with its id; null if nothing. */
+  heldBy(by: string): (Loose & { id: string }) | null {
+    for (const [id, l] of Object.entries(this.carry.loose)) if (l.by === by) return { ...l, id };
+    return null;
+  }
+
+  /** Someone of the map sets down what they hold, where they stand, turned their way. */
+  setDownBy(by: string): void {
+    const h = this.heldBy(by), c = this.w.cast.find((x) => x.who.id === by);
+    if (!h || !c) return;
+    const a = c.mind.actor, l = this.carry.loose[h.id], yaw = c.fig.want ?? 0;
+    l.at = { x: a.x + Math.sin(yaw) * 0.6, z: a.z + Math.cos(yaw) * 0.6, level: a.stair ? 0 : a.level, house: a.house, rot: yaw };
+    delete l.by;
+    this.w.gear.showHeld();
+    this.drawLoose(h.id, l);
+    this.feetChanged(l.at);
+  }
+
   /** Draw a loose thing where it lies: in its house's group (if the house stands now), or on the ground. */
   drawLoose(id: string, l: Loose): void {
     this.undraw(id);
