@@ -26,5 +26,12 @@ export const BURNING: BurnRules = {
  */
 export const FIRE_REACTION = { notice: 10, fightAt: 1, bucket: 12 };
 
+/**
+ * Who set a fire unseen may still be blamed (plan B7): anyone who finds it, or a fire that spread from it (within
+ * `spread` metres of where it was set, within `hours`), and sees its setter within `near` metres of it, takes it as the
+ * harm done before their eyes.
+ */
+export const FIRE_BLAME = { near: 6, spread: 8, hours: 2 };
+
 /** The dice of an open fire by its size (the rules: a torch 1D6, a campfire 2D6), for kinds that are fires. */
 export const FIRE_DICE = { torch: 1, campfire: 2 } as const;

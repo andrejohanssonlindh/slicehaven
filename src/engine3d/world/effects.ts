@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { THINGS } from '../../content/things';
-import { BURNING, FIRE_REACTION } from '../../content/effects/burning';
+import { BURNING, FIRE_BLAME, FIRE_REACTION } from '../../content/effects/burning';
+import type { Wrong } from '../../core/world3d/standing';
 import { PERSON_KINDS } from '../../content/people';
 import { temperOf } from '../../content/people/temper';
 import { type Burnable, type FireSource, type PersonFireRound, burnRound, personFireRound, weatherWet } from '../../core/world3d/effects';
@@ -29,8 +30,39 @@ export class Effects {
   private damp = 0;
   private readonly rng = Rng.fromSeed('fire');
   private readonly charMat = new THREE.MeshLambertMaterial({ color: 0x1c1612 });
+  /**
+   * Fires the hero set (plan B7): where, when, the wrongs it did, and who already knows (saw it set, or has blamed
+   * them). Not saved: a reload forgets who did it.
+   */
+  private readonly setFires: { x: number; z: number; house: string | null; level: number; hours: number; wrongs: Wrong[]; knew: Set<string> }[] = [];
 
   constructor(private readonly w: SpikeWorld) {}
+
+  /** The hero set this thing alight, doing these wrongs; those who saw it then already answered. */
+  firedBy(t: ActTarget, wrongs: readonly Wrong[], seen: readonly string[]): void {
+    if (!wrongs.length) return;
+    this.setFires.push({ x: t.x, z: t.z, house: t.house, level: t.level, hours: this.w.worldHours, wrongs: [...wrongs], knew: new Set(seen) });
+  }
+
+  /** Someone finds a fire: if they see the hero near it, and the hero set it (or the fire it spread from), they blame them. */
+  private blame(c: (typeof this.w.cast)[number], fire: Burnable): void {
+    const w = this.w;
+    if (!this.setFires.length || !c.mind.senses.sees.includes('hero')) return;
+    const h = w.heroSpot();
+    if (h.house !== fire.house || Math.hypot(h.x - fire.x, h.z - fire.z) > FIRE_BLAME.near) return;
+    const now = w.worldHours;
+    for (let i = this.setFires.length - 1; i >= 0; i--) {
+      const s = this.setFires[i];
+      if (now - s.hours > FIRE_BLAME.hours) {
+        this.setFires.splice(i, 1);
+        continue;
+      }
+      if (s.knew.has(c.who.id) || s.house !== fire.house || s.level !== fire.level || Math.hypot(s.x - fire.x, s.z - fire.z) > FIRE_BLAME.spread) continue;
+      s.knew.add(c.who.id);
+      for (const seen of w.owners.witness(s.wrongs, (x) => x === c)) if (seen.says) w.onSpeak?.(seen.id, seen.name, seen.says);
+      return;
+    }
+  }
 
   /** Every tagged thing standing now, with its group. */
   private standing(): { g: THREE.Object3D; tag: Tagged }[] {
@@ -135,6 +167,7 @@ export class Effects {
         }
         continue;
       }
+      this.blame(c, near);
       if (c.mind.fire?.thing.id === near.id) continue;
       const theirs = !!near.house && near.house === c.mind.home;
       const bold = temperOf(PERSON_KINDS.resolve(c.who).chain) >= FIRE_REACTION.fightAt;

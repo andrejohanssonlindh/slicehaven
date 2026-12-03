@@ -193,6 +193,9 @@ export class Acting {
       const seen = w.owners.witness(r.wrongs);
       for (const s of seen) if (s.says) r.events.push({ kind: 'say', line: { text: `${s.name}: "${s.says}"`, tone: 'bad' } });
       if (seen.length) r.events.push({ kind: 'seen', by: seen.map(({ id, name, by }) => ({ id, name, by })) });
+      // A fire set: whoever finds it later with the hero beside it may blame them (B7).
+      const lit = target && r.events.some((e) => e.kind === 'state' && e.key === 'burning' && Number(e.value) > 0);
+      if (lit) w.effects.firedBy(target, r.wrongs, seen.map((s) => s.id));
     }
     // A lead given is the hero's (someone else learning something waits for what people know).
     if (hero) {

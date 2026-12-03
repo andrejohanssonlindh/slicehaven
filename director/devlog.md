@@ -2,6 +2,14 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Blamed for a fire (B7)
+
+- Set someone's thing alight where no one sees, and the world remembers it for two hours.
+- Anyone who finds that fire, or one that spread from it, and sees you within 6 m of it blames you, as if they had watched. Each person does this once, and anyone who saw you set it has already answered.
+- Walk away before it's found and no one knows. A reload forgets it too.
+- **Try it:** set a stool alight in an empty home, wait beside it, then try again walking away.
+- Tests: a new browser test (lit unseen; the householder who finds it blames you, once).
+
 ## 2026-12-03 — A bucket against the fire (B7)
 
 - Someone who goes to fight a fire first takes up a bucket standing free near them (within 12 m, same floor), if their hands are empty. The water gives +3D6 on their tries at the flames.

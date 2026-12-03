@@ -114,6 +114,39 @@ describe('spike3d effects', () => {
     expect(errors).toEqual([]);
   });
 
+  it('a fire set unseen: whoever finds it with you beside it blames you, once', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    // All in one go (no frame between): no one sees the hero set a householder's stool alight; then one of them finds it.
+    const r = (await w(`(() => {
+      for (const hs of w.houses) {
+        const id = hs.built.place.id, c = w.cast.find((x) => x.who.home === id);
+        if (!c) continue;
+        const stool = hs.furniture.map((g) => w.acting.targetOf(g)).find((t) => t.kind === 'stool' && t.level === 0);
+        if (!stool) continue;
+        w.placeHeroAt(stool.x + 1, stool.z + 1, 0);
+        for (const x of w.cast) x.mind.senses.sees = [];
+        const lit = w.acting.act('verb:setfire', stool, { id: 'hero', dice: () => ({ n: 10, mod: 0 }) });
+        const before = w.owners.regardOf(c.who.id);
+        const a = c.mind.actor;
+        a.legs = []; a.stair = null; a.foot = null; a.x = stool.x + 3; a.z = stool.z + 1; a.house = id; a.level = 0;
+        c.mind.senses.sees = ['hero'];
+        w.effects.round();
+        const blamed = w.owners.regardOf(c.who.id);
+        c.mind.senses.sees = ['hero'];
+        w.effects.round();
+        return { lit: lit.success, seen: lit.events.some((e) => e.kind === 'seen'), before, blamed, after: w.owners.regardOf(c.who.id) };
+      }
+      return null;
+    })()`)) as { lit: boolean; seen: boolean; before: number; blamed: number; after: number } | null;
+    expect(r).not.toBeNull();
+    expect(r).toMatchObject({ lit: true, seen: false });
+    expect(r!.blamed).toBeLessThan(r!.before);
+    expect(r!.after).toBe(r!.blamed);
+    expect(errors).toEqual([]);
+  });
+
   it('the innkeeper sees a stool burning in the inn and goes to put it out', async () => {
     const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
     await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
