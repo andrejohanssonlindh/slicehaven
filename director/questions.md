@@ -2,6 +2,16 @@
 
 Newest on top. Answer in chat (just reference the number, e.g. "Q31: A"). Answered questions move to the [archive](archive/questions-answered.md); what they decided goes to the [decisions](decisions.md). Each question names the [plan](todo.md) item it holds up.
 
+## Q54 Locks on chests, and better or poorer tools (B6)
+Chests now open (a footlocker's grid in the Pack sheet). Two things left in B6 need your call before I build them:
+
+1. **Locks.** Which chests are locked? **My proposal:** a chest is locked when its household has something worth guarding (by their wealth, as worth already uses), and its people carry the key, so they open it freely. You *Pick the lock* (the skill library's hook: a hard roll, three tries, thief's tools help) or *Force it* (Physique; loud, and it breaks the lock). A picked lock looks untouched; a forced one is found.
+2. **Better or poorer tools.** The book's finer gear gives +1D6, makeshift −1D6. **My proposal:** a tool kind can have a fine and a poor version (a "fine thief's tools" kind under the plain one), sold dearer or cheaper. That avoids giving every item a quality of its own.
+
+**Answer:** A, both as proposed; B, locks as proposed, tools later; C, change something (say what); D, leave B6 here.
+
+---
+
 ## Q53 Magic: is this the shape, and is fire the first slice? (B9)
 Effects (B7) are built, so magic is next as agreed. I wrote [the proposal](design/magic.md): a spell is a data file whose results are things the frame already does (set alight, injure, an effect on someone). Casting is an action rolled with the aspect skill plus the flow where you stand (our filament field already has the rules' seven levels). A failed cast discharges, and Harmonizing tames it. The first slice is **fire**: two spells of our own (*Kindle*, *Call a flame*), feeling the flow, and a hedge witch in the Hamlet to watch.
 
