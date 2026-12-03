@@ -8,7 +8,12 @@ import type { Visitor } from '../../core/skillweb';
 import { type Doer, type Spot, thingName } from '../../core/world3d/actions';
 import { returnedRegard, worthOf } from '../../core/world3d/carry';
 import { answerFor, giveLeave, hasLeave, moodsFromScale, regardOf, shiftRegard, talkOntoScale } from '../../core/world3d/standing';
-import { LOAN_HOURS, type TalkCase, type TalkPerson, type TalkResult, type TradeCase, talk } from '../../core/world3d/talk';
+import { LOAN_HOURS, type TalkCase, type TalkPerson, type TalkResult, type TradeCase, settleArgument, talk } from '../../core/world3d/talk';
+import { type Argument, argueChoices, argueOver, argueRound, theirLead } from '../../core/world3d/argue';
+import type { Line } from '../../core/world3d/actions';
+import type { Dice } from '../../core/checks';
+import type { Round, Side } from '../../core/social';
+import { ARGUMENTS } from '../../content/arguments';
 import type { SpikeWorld } from './index';
 
 /**
@@ -112,14 +117,85 @@ export class Talking {
 
   /** Try something on someone, as the hero (their sheet is the page's): through the talk rules, kept in their memory. */
   talkTo(offer: string, id: string, doer: Doer, hero: Visitor): TalkResult {
-    const w = this.w, owners = w.owners;
     const p = this.talkPerson(id);
     if (!p) return { done: false, reason: 'No one is there.', hidden: false, success: false, lines: [] };
+    if (this.argument) return { done: false, reason: 'Finish the argument first.', hidden: false, success: false, lines: [] };
     const c = this.talkCase(hero, id);
     const before = c.memory.social[id]?.mood ?? 0;
-    const r = talk(offer, p, doer, c, w.actRng);
+    const r = talk(offer, p, doer, c, this.w.actRng);
+    if (r.argue) {
+      this.argument = r.argue;
+      this.argumentTheirs();
+    }
+    return this.settle(r, offer, p, doer, before);
+  }
+
+  /** An argument under way with the one the hero talks to (B3d): three rounds against their sheet. Not saved. */
+  argument: Argument | null = null;
+
+  /** Someone's side in a conflict: what their own sheet lets them roll (B4), attributes included. */
+  sideOf(id: string): Side {
+    const sheet = this.w.acting.sheetOf(id), d = this.w.acting.doerOf(id);
+    return { dice: d.dice, ids: sheet ? [...Object.keys(sheet.attrs).map((a) => `attr:${a}`), ...Object.keys(sheet.skills)] : [] };
+  }
+
+  /** What the hero may roll in this round of the argument. */
+  argumentChoices(doer: Doer): { skill: string; dice: Dice }[] {
+    const a = this.argument;
+    return a ? argueChoices(a, ARGUMENTS[a.offer], doer.dice) : [];
+  }
+
+  /** When they lead this round, what they lead with (picked once, as the round opens); else null. */
+  argumentTheirs(): string | null {
+    const a = this.argument;
+    return a ? theirLead(a, ARGUMENTS[a.offer], this.sideOf(a.person), this.w.actRng) : null;
+  }
+
+  /**
+   * Play a round of the argument with one of the hero's skills: both rolls, the Control each won, their retort. After
+   * the third, it is settled (`end`): given to keep, or lost and answered, as any talk.
+   */
+  argumentRound(skill: string, doer: Doer, hero: Visitor): { round: Round; lines: Line[]; end?: TalkResult } | null {
+    const a = this.argument, p = a ? this.talkPerson(a.person) : null;
+    if (!a || !p) return null;
+    const def = ARGUMENTS[a.offer];
+    const n = a.conflict.rounds.length;
+    const round = argueRound(a, def, skill, doer.dice, this.sideOf(a.person), this.w.actRng);
+    const lines: Line[] = [
+      round.mine && round.theirs ? { text: 'Even: a Control each.', tone: 'info' }
+        : round.mine ? { text: `You win the round: +${round.mine} Control.`, tone: 'good' }
+          : { text: `${p.name} wins the round: +${round.theirs} Control to them.`, tone: 'bad' },
+    ];
+    const retort = def.retorts[n];
+    if (retort && !argueOver(a)) lines.push({ text: retort.replaceAll('{Name}', p.name).replaceAll('{name}', p.name) });
+    if (!argueOver(a)) {
+      this.argumentTheirs();
+      return { round, lines };
+    }
+    this.argument = null;
+    const c = this.talkCase(hero, a.person);
+    const before = c.memory.social[a.person]?.mood ?? 0;
+    const end = this.settle(settleArgument(a, def, p, c), a.offer, p, doer, before);
+    return { round, lines, end };
+  }
+
+  /** Let the argument drop: it is lost, and it costs their liking as losing does (it isn't answered). */
+  dropArgument(doer: Doer, hero: Visitor): TalkResult | null {
+    const a = this.argument, p = a ? this.talkPerson(a.person) : null;
+    this.argument = null;
+    if (!a || !p) return null;
+    const c = this.talkCase(hero, a.person);
+    const before = c.memory.social[a.person]?.mood ?? 0;
+    const mem = (c.memory.social[a.person] ??= { talks: 0, mood: 0 });
+    mem.mood = Math.max(-3, mem.mood + ARGUMENTS[a.offer].mood.lost);
+    return this.settle({ done: true, hidden: false, success: false, lines: [{ text: 'You let it drop.', tone: 'info' }] }, a.offer, p, doer, before);
+  }
+
+  /** What a talk's result does to the world: their view of you, leave, money, things lent, given or given back, an answer. */
+  private settle(r: TalkResult, offer: string, p: TalkPerson, doer: Doer, before: number): TalkResult {
+    const w = this.w, owners = w.owners, id = p.id;
     // What it did to their mood goes onto their scale (scaled by the roll's advantages), and leave given is kept.
-    talkOntoScale(w.standing, id, before, c.memory.social[id]?.mood ?? 0, r.roll?.advantages ?? 0);
+    talkOntoScale(w.standing, id, before, w.talkMemory.social[id]?.mood ?? 0, r.roll?.advantages ?? 0);
     if (r.leave) giveLeave(w.standing, r.leave, w.worldHours);
     // Money (B6): a room paid for; a thing bought (paid, then into the pack, on you, or a hand); a thing sold.
     if (r.pay) w.pack.pay(r.pay);
@@ -158,7 +234,7 @@ export class Talking {
     const who = card ? w.owners.whoToThem(card) : null;
     const trade = card?.who.home ? this.tradeOf(card.who.home) : null;
     return {
-      hero, flags: w.flags, memory: w.talkMemory, library: LIBRARY, leads: { state: w.leads, defs: LEADS, hours: w.worldHours },
+      hero, flags: w.flags, memory: w.talkMemory, library: LIBRARY, leads: { state: w.leads, defs: LEADS, hours: w.worldHours }, argues: ARGUMENTS,
       hasLeave: (house) => hasLeave(w.standing, house, w.worldHours),
       money: w.pack.money,
       ...(holding ? { holding } : {}),

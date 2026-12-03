@@ -2,6 +2,19 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Talking (B3d): arguments over three rounds
+
+*Finishing what B3d left open: social conflicts and opposed rolls against their sheet.*
+
+- **Arguing a thing is yours** and **threatening for it** are no longer one roll against a number. They're a conflict of three rounds against what the person really has on their sheet: you lead, they lead (you see what they come back with, then answer), you lead. Each round both sides roll; the winner gets Control (1, +1 per 5 won by).
+- The rules are the ones the 2D gate scene used, unchanged: a skill used twice rolls 2D6 less, and the locked roll (Presence for an argument, Physique for a threat) must be made once.
+- **The footing:** in an argument, their liking for you counts (mood, how their people see yours, saved advantages). In a threat, their nerve counts (afraid +2, bold −2). Something dear to them costs more to win.
+- **The end:** your Control, minus theirs, must reach 2. Won: the stool is yours. Lost: they like you less, and a failed threat is answered as before. **Let it drop** (or walk off) and it's lost.
+- **On the panel:** which round it is, your skills with their dice, both rolls (yours thrown, theirs written), who won the round, their retort, and the tally at the end.
+- **Try it:** Hamlet, pick up a stool in someone's house, then talk to one of the household → *Argue the stool is yours to keep*.
+- **Not yet:** other talks as conflicts (pressing about a lead, bargaining); what extra Control buys.
+- Tests: 963 unit tests (5 new); a new browser test (an argument played out on the panel).
+
 ## 2026-11-17 — Effects (B7), fifth slice: people meet a fire
 
 - Anyone of the map within 10 m of something burning, on the same floor, drops what they're doing.

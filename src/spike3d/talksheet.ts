@@ -4,6 +4,7 @@ import type { Hero } from '../core/hero';
 import type { Doer } from '../core/world3d/actions';
 import { ASK_BUY, ASK_LEADS, ASK_SELL, BUY, SELL, leadAsks, moodOf, patienceLeft, talkOffers, tradeAsks } from '../core/world3d/talk';
 import { silverText } from '../core/world3d/trade';
+import { diceText } from '../core/chargen/tables';
 
 /** The way back from the list of leads. */
 const BACK = 'talk:back';
@@ -76,6 +77,8 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
     const view = w.owners.regardOf(p.id);
     moodEl.textContent = [moodOf(p, c) ?? '', loadSettings().difficulty === 'easy' ? t('talk.view', '(Their view of you: {n})', { n: view > 0 ? `+${view}` : String(view) }) : ''].filter(Boolean).join(' ');
     choicesEl.replaceChildren();
+    choicesEl.scrollTop = 0;
+    if (w.talking.argument?.person === p.id) return argueChoices(p.name);
     // "Ask about something you know…" opens the list of leads (B11), with a way back.
     const back = { id: BACK, label: t('talk.back', '← Something else'), skills: [] as string[] };
     const list = listing === 'leads' ? [...leadAsks(p, c), back] : listing ? [...tradeAsks(p, c, listing), back] : talkOffers(p, c);
@@ -108,6 +111,65 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
       choicesEl.appendChild(b);
     }
     if (patienceLeft(p, c) === 0) log(t('talk.enough', '{name} has had enough of talking for now.', { name: p.name }), 'info');
+  }
+
+  /**
+   * In an argument (B3d): which round, who leads (when they do, what with), and the hero's skills to roll, each with its
+   * pool (after repeats); and a way to let it drop.
+   */
+  function argueChoices(name: string): void {
+    const tk = world().talking, a = tk.argument!;
+    const n = a.conflict.rounds.length + 1, theirs = tk.argumentTheirs();
+    const head = document.createElement('p');
+    head.className = 'round';
+    head.textContent = theirs
+      ? t('talk.argue.answer', 'Round {n} of 3: {name} comes back with {skill}. Answer with:', { n, name, skill: rollableName(theirs) })
+      : t('talk.argue.lead', 'Round {n} of 3: you lead. Press with:', { n });
+    choicesEl.appendChild(head);
+    for (const c of tk.argumentChoices(doer)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const label = document.createElement('span');
+      label.textContent = rollableName(c.skill);
+      const s = document.createElement('small');
+      s.textContent = diceText(c.dice);
+      b.append(label, s);
+      b.addEventListener('click', () => void argue(c.skill));
+      choicesEl.appendChild(b);
+    }
+    const drop = document.createElement('button');
+    drop.type = 'button';
+    drop.textContent = t('talk.argue.drop', 'Let it drop');
+    drop.addEventListener('click', () => {
+      if (busy) return;
+      const r = world().talking.dropArgument(doer, visitor);
+      for (const l of r?.lines ?? []) log(l.text, 'info');
+      save();
+      refresh();
+    });
+    choicesEl.appendChild(drop);
+  }
+
+  /** Play a round of the argument: both rolls (theirs written, not thrown), who won it, their retort; after the third, how it ended. */
+  async function argue(skill: string): Promise<void> {
+    if (!who || busy) return;
+    busy = true;
+    const name = world().talking.talkPerson(who)?.name ?? '', theirs = world().talking.argumentTheirs();
+    if (theirs) log(t('talk.argue.led', '{name} comes back with {skill}.', { name, skill: rollableName(theirs) }), 'info');
+    log(rollableName(skill), 'you');
+    const r = world().talking.argumentRound(skill, doer, visitor);
+    if (r) {
+      await showRolls([
+        { ...r.round.roll, label: rollableName(r.round.skill) },
+        { ...r.round.answerRoll, label: `${name}: ${rollableName(r.round.answer)}` },
+      ], { unthrown: [1] });
+      if (r.round.lead === 'me') log(t('talk.argue.answered', '{name} answers with {skill}.', { name, skill: rollableName(r.round.answer) }), 'info');
+      for (const l of [...r.lines, ...(r.end?.lines ?? [])]) log(l.text, l.tone === 'good' ? 'good' : l.tone === 'bad' ? 'bad' : l.tone === 'info' ? 'info' : 'they');
+      if (r.end) save();
+    }
+    busy = false;
+    refresh();
+    drawPortrait();
   }
 
   async function choose(offer: string, label: string): Promise<void> {
@@ -187,6 +249,11 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
   }
 
   function close(): void {
+    // (Walking off mid-argument lets it drop.)
+    if (world().talking.argument) {
+      world().talking.dropArgument(doer, visitor);
+      save();
+    }
     el.hidden = true;
     who = null;
     pending = null;

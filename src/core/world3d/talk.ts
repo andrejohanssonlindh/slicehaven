@@ -2,7 +2,8 @@ import type { Roll } from '../dice';
 import { modify } from '../checks';
 import type { Rng } from '../rng';
 import { type CheckDef, type Memory, type ObjectDef, type SceneState, type Token, apply, attempt, moodLine, openChecks } from '../scene';
-import { type Library, type Setting, type Visitor, expandObject, limitOf, readPerson, situation, talksLeftWith } from '../skillweb';
+import { type Library, type Setting, type Visitor, conflictBonus, expandObject, limitOf, readPerson, situation, talksLeftWith } from '../skillweb';
+import { type ArgueDef, type Argument, argueOutcome, openArgument } from './argue';
 import { type Doer, type Line, type Offer, bestSkill } from './actions';
 import { type AskResult, type LeadDef, type LeadsState, askAbout, heldBack, openLeads, pressed } from './leads';
 import { rollTest } from '../dice';
@@ -99,6 +100,8 @@ export interface TalkCase {
   money?: number;
   /** Trading, if this person sells and is open now (plan B6). */
   trade?: TradeCase;
+  /** The social conflicts there are, by the talk offer each settles (`content/arguments/`): arguing or threatening for a thing. */
+  argues?: Record<string, ArgueDef>;
 }
 
 /** A thing the hero holds that belongs to a household, as a talk sees it. */
@@ -121,9 +124,6 @@ export const CLAIM = 'talk:claim';
 export const DEMAND = 'talk:demand';
 /** How long a thing is lent for, world hours (a day). */
 export const LOAN_HOURS = 24;
-/** How hard arguing a thing is yours is (at an even mood, for an ordinary thing), and threatening for it. */
-const CLAIM_DIFFICULTY = 14;
-const DEMAND_DIFFICULTY = 12;
 
 /** An offer that asks about a lead: `lead:<id>`. No roll and no patience spent; anyone can be asked (most don't know). */
 export const LEAD_ASK = 'lead:';
@@ -144,12 +144,12 @@ export function leadAsks(p: TalkPerson, c: TalkCase): Offer[] {
 const PRESENCE = 'attr:Intryck';
 
 /** The memory and flags as the 2D rules' state (shared, so what they change is kept). */
-function stateOf(c: TalkCase): SceneState {
+export function stateOf(c: TalkCase): SceneState {
   return { time: 'day', silver: 0, flags: c.flags, fails: c.memory.fails, removed: [], sideTalks: 99, social: c.memory.social, tokens: c.memory.tokens, looked: [] };
 }
 
 /** The person as an object of the 2D rules, with every hook the library has for who they are. */
-function objectOf(p: TalkPerson, c: TalkCase): ObjectDef {
+export function objectOf(p: TalkPerson, c: TalkCase): ObjectDef {
   return expandObject({ id: p.id, name: p.name, kind: p.kind, tags: p.tags, hexes: [], look: '' }, c.library, c.place);
 }
 
@@ -290,6 +290,8 @@ export interface TalkResult {
   sell?: { id: string; price: number };
   /** Silver the hero paid (a room at an inn). */
   pay?: number;
+  /** A social conflict it started (B3d): the world holds it while its rounds are played (`core/world3d/argue.ts`). */
+  argue?: Argument;
 }
 
 /** The fitting skills for an effort: those of the library's general hook for it (`persuade`, `threaten`). */
@@ -304,6 +306,46 @@ function socialRoll(doer: Doer, skills: readonly string[], difficulty: number, r
   const use = best ?? fallback;
   if (!use) return null;
   return { roll: rollTest(use.dice, Math.max(2, difficulty), rng, label), skill: use.skill, notes: fallback ? [{ text: 'No fitting skill: Presence instead, at −2D6.', tone: 'info' }] : [] };
+}
+
+/** Fill in who and what in a conflict's line. */
+const fill = (text: string, p: TalkPerson, thing: string): string => text.replaceAll('{Name}', p.name).replaceAll('{name}', p.name).replaceAll('{thing}', thing);
+
+/**
+ * Start arguing or threatening for a thing (plan B3d): a social conflict over three rounds against their sheet
+ * (`core/world3d/argue.ts`). The footing: their liking for an argument (mood, how their people see yours, leanings, kept
+ * advantages, which are spent), their nerve for a threat (afraid +2 Control, bold −2). Something dear costs more Control.
+ */
+function startArgument(def: ArgueDef, h: HeldThing, p: TalkPerson, c: TalkCase): TalkResult {
+  const notes: string[] = [];
+  let control = 0;
+  if (def.liking) {
+    const b = conflictBonus(stateOf(c), objectOf(p, c), c.hero, c.library, c.place, ['social'], def.effort);
+    control += b.control;
+    notes.push(...b.notes);
+    if (b.spend.length) c.memory.tokens = c.memory.tokens.filter((t) => !b.spend.includes(t));
+  } else if (c.nerve) {
+    if (c.nerve.afraid) { control += 2; notes.push('they are afraid of you'); }
+    if (c.nerve.bold) { control -= 2; notes.push('they are not easily frightened'); }
+  }
+  const dear = Math.round(Math.max(0, h.worth - 1));
+  if (dear) notes.push(`it is dear to them: ${def.cost + dear} Control to win`);
+  const a = openArgument(def, p.id, h.name, def.cost + dear, { control, notes });
+  const lines: Line[] = [{ text: fill(def.pitch, p, h.name) }];
+  if (notes.length) lines.push({ text: `(${notes.join('; ')}${control ? `: ${control > 0 ? '+' : ''}${control} Control` : ''})`, tone: 'info' });
+  return { done: true, hidden: false, success: true, argue: a, lines };
+}
+
+/** End an argument once its rounds are played: what is left of the hero's Control decides it; their mood moves as the conflict says. */
+export function settleArgument(a: Argument, def: ArgueDef, p: TalkPerson, c: TalkCase): TalkResult {
+  const o = argueOutcome(a, def);
+  const mem = (c.memory.social[p.id] ??= { talks: 0, mood: 0 });
+  mem.mood = Math.max(-3, Math.min(3, mem.mood + (o.success ? def.mood.won : def.mood.lost)));
+  const sum: Line = { text: `Control: you ${o.mine}, ${p.name} ${o.theirs}${o.situation ? `, footing ${o.situation > 0 ? '+' : ''}${o.situation}` : ''}: ${o.left} left, ${a.cost} needed.`, tone: 'info' };
+  const holding = c.holding?.house === p.home ? c.holding : null;
+  return o.success
+    ? { done: true, hidden: false, success: true, ...(holding ? { given: holding.id } : {}), lines: [sum, { text: fill(def.won, p, a.thing), tone: 'good' }] }
+    : { done: true, hidden: false, success: false, ...(def.answered ? { answer: true } : {}), lines: [sum, { text: fill(def.lost, p, a.thing), tone: 'bad' }] };
 }
 
 /** Borrowing, giving back, arguing or threatening for a thing the hero holds (plan B3b); null for any other offer. */
@@ -333,24 +375,10 @@ function aboutThing(offer: string, p: TalkPerson, doer: Doer, c: TalkCase, rng: 
       ? { done: true, roll: r.roll, skill: r.skill, hidden: false, success: true, borrow: h.id, lines: [...r.notes, ...moodNote, { text: '"All right. Back by this time tomorrow, mind."', tone: 'good' }] }
       : { done: true, roll: r.roll, skill: r.skill, hidden: false, success: false, lines: [...r.notes, ...moodNote, { text: `"I'd rather keep our ${h.name} here."`, tone: 'bad' }] };
   }
-  if (offer === CLAIM) {
-    const r = socialRoll(doer, skillsOf(c, 'persuade'), CLAIM_DIFFICULTY - 2 * mem.mood + dear, rng, `Argue for the ${h.name}`);
-    if (!r) return { done: true, hidden: false, success: false, lines: [{ text: 'You have no way to go about it.', tone: 'info' }] };
-    if (r.roll.success) return { done: true, roll: r.roll, skill: r.skill, hidden: false, success: true, given: h.id, lines: [...r.notes, ...moodNote, { text: `"...Fine. Keep the ${h.name}, then."`, tone: 'good' }] };
-    mem.mood = Math.max(-3, mem.mood - 1);
-    return { done: true, roll: r.roll, skill: r.skill, hidden: false, success: false, lines: [...r.notes, ...moodNote, { text: `"It's ours, and you know it."`, tone: 'bad' }] };
-  }
-  // Threatening: the bold are harder to frighten, the afraid easier. It never makes them like you.
-  const nerve = c.nerve ? (c.nerve.bold ? 4 : 0) - (c.nerve.afraid ? 4 : 0) : 0;
-  const r = socialRoll(doer, skillsOf(c, 'threaten'), DEMAND_DIFFICULTY + nerve + dear, rng, `Threaten for the ${h.name}`);
-  if (!r) return { done: true, hidden: false, success: false, lines: [{ text: 'You have no way to go about it.', tone: 'info' }] };
-  const notes: Line[] = [...r.notes, ...(nerve > 0 ? [{ text: '(harder: they are not easily frightened)', tone: 'info' as const }] : nerve < 0 ? [{ text: '(easier: they are afraid of you)', tone: 'info' as const }] : [])];
-  if (r.roll.success) {
-    mem.mood = Math.max(-3, mem.mood - 1);
-    return { done: true, roll: r.roll, skill: r.skill, hidden: false, success: true, given: h.id, lines: [...notes, { text: `${p.name} backs away. "Take it. Just go."`, tone: 'good' }] };
-  }
-  mem.mood = Math.max(-3, mem.mood - 2);
-  return { done: true, roll: r.roll, skill: r.skill, hidden: false, success: false, answer: true, lines: [...notes, { text: `${p.name} is not frightened of you.`, tone: 'bad' }] };
+  // Arguing it's yours, or threatening for it: a social conflict over three rounds (B3d), when there is one for it.
+  const def = c.argues?.[offer];
+  if (!def) return { done: false, reason: 'That is not something to try with them now.', hidden: false, success: false, lines: [] };
+  return startArgument(def, h, p, c);
 }
 
 /** What a lead's answer looks like in the talk: the lines, and "Lead added" if it handed one over. */

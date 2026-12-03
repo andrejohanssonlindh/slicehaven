@@ -15,6 +15,7 @@ import { newChar } from '../src/core/chargen/state';
 import { heroFromChar } from '../src/content/rollables';
 import { BORROW, CLAIM, DEMAND, GIVE_BACK, type TalkCase, type TalkPerson, newTalkMemory, talk, talkOffers } from '../src/core/world3d/talk';
 import { PERSON_KINDS } from '../src/content/people';
+import { ARGUMENTS } from '../src/content/arguments';
 import { BEHAVIOURS } from '../src/content/behaviours';
 import { orderly } from '../src/content/people/order';
 import { Walking } from '../src/core/world3d/actors';
@@ -213,22 +214,11 @@ describe('the ways to take through talk (B3b)', () => {
     expect(!!r.borrow).toBe(r.success);
   });
 
-  it('argued well, it is yours; argued badly, they think less of you', () => {
-    expect(talk(CLAIM, wenna(), roller(12), ctx(0), Rng.fromSeed(1))).toMatchObject({ success: true, given: held.id });
-    const c = ctx(0);
-    expect(talk(CLAIM, wenna(), roller(1), c, Rng.fromSeed(1)).given).toBeUndefined();
-    expect(c.memory.social.wenna.mood).toBe(-1);
-  });
-
-  it('a threat that works gets it and costs their liking; one that fails is answered; the bold are harder to frighten', () => {
-    const c = ctx(0);
-    expect(talk(DEMAND, wenna(), roller(12), c, Rng.fromSeed(1))).toMatchObject({ success: true, given: held.id });
-    expect(c.memory.social.wenna.mood).toBe(-1);
-    const d = ctx(0);
-    expect(talk(DEMAND, wenna(), roller(1), d, Rng.fromSeed(1))).toMatchObject({ success: false, answer: true });
-    expect(d.memory.social.wenna.mood).toBe(-2);
-    const bold = talk(DEMAND, wenna(), roller(3), ctx(0, held, { afraid: false, bold: true }), Rng.fromSeed(2));
-    expect(bold.lines.some((l) => l.text.includes('not easily frightened'))).toBe(true);
+  it('arguing it is yours or threatening for it starts an argument (B3d: tests/argue.test.ts); not without the conflicts', () => {
+    const c = { ...ctx(0), argues: ARGUMENTS };
+    expect(talk(CLAIM, wenna(), roller(3), c, Rng.fromSeed(1)).argue).toMatchObject({ offer: CLAIM, person: 'wenna', thing: 'stool' });
+    expect(talk(DEMAND, wenna(), roller(3), c, Rng.fromSeed(1)).argue).toMatchObject({ offer: DEMAND });
+    expect(talk(CLAIM, wenna(), roller(3), ctx(0), Rng.fromSeed(1)).done).toBe(false);
   });
 });
 
