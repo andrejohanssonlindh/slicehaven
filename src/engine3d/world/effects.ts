@@ -249,9 +249,11 @@ export class Effects {
     const s = this.standing().find((x) => x.tag.id === id);
     if (!s || !THINGS.has(s.tag.kind)) return;
     const states = this.w.states, k = THINGS.get(s.tag.kind);
-    if (k.toughness && states.get(id, s.tag.kind, 'broken') === true && !s.g.userData.wrecked) {
-      this.wreck(s.g);
-      // It no longer stands in the way.
+    const broken = k.toughness ? states.get(id, s.tag.kind, 'broken') === true : false;
+    if (broken !== !!s.g.userData.wrecked) {
+      if (broken) this.wreck(s.g);
+      else this.unwreck(s.g);
+      // It no longer stands in the way (or, mended, does again).
       const at = s.g.getWorldPosition(new THREE.Vector3());
       this.w.carrying.feetChanged({ x: at.x, z: at.z, house: s.tag.house, level: s.tag.level });
     }
@@ -284,13 +286,23 @@ export class Effects {
     this.flames.set(id, { torch, dice });
   }
 
-  /** What is smashed lies as wreckage: flattened to the floor, askew (once). */
+  /** What is smashed lies as wreckage: flattened to the floor, askew (once). How it stood is kept, for mending. */
   private wreck(g: THREE.Object3D): void {
     if (g.userData.wrecked) return;
-    g.userData.wrecked = true;
+    g.userData.wrecked = { sy: g.scale.y, rx: g.rotation.x, rz: g.rotation.z };
     g.scale.y *= 0.22;
     g.rotation.z += 0.12;
     g.rotation.x -= 0.08;
+  }
+
+  /** Mended: it stands as it stood. */
+  private unwreck(g: THREE.Object3D): void {
+    const was = g.userData.wrecked as { sy: number; rx: number; rz: number } | undefined;
+    if (!was) return;
+    g.scale.y = was.sy;
+    g.rotation.x = was.rx;
+    g.rotation.z = was.rz;
+    delete g.userData.wrecked;
   }
 
   /** What burnt is black (every part of it; once). */

@@ -73,6 +73,13 @@ describe('spike3d effects', () => {
     const after = await offers();
     expect(after).not.toContain('verb:sit');
     expect(after).not.toContain('verb:smash');
+    // Mended (a sure hand): it stands again, in the way and to be sat on.
+    expect(after).toContain('verb:mend');
+    const m = (await w(`w.acting.act('verb:mend', ${t}, { id: 'hero', dice: () => ({ n: 10, mod: 0 }) })`)) as { done: boolean; success?: boolean };
+    expect(m).toMatchObject({ done: true, success: true });
+    expect(await w(`w.states.get(${JSON.stringify(stool.id)}, 'stool', 'broken')`)).toBe(false);
+    expect(await blocks()).toBe(before);
+    expect(await offers()).toContain('verb:sit');
     expect(errors).toEqual([]);
   });
 

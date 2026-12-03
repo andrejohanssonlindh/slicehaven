@@ -38,7 +38,8 @@ The rules already have most of this **for people**, from the fight rules: *ignit
 - A kind with **toughness** can be smashed, and gets the state `broken`. Standing furniture of a material has one: the material's own (straw 4, cloth 6, wool 8, wood 10, leather 12) and a point for every 4 kg. A pallet 5, a stool 11, a table 18, a bed 20.
 - ***Smash the …*:** Physique, tricky; +6 for something sturdy (15 or more), −4 for something flimsy (7 or less). Loud, and harm to the owner.
 - **Broken**, it lies as wreckage (flattened, askew), stops no one's feet, and can't be sat on or picked up. It can still burn.
-- **Not yet:** outdoor props (fences, carts, barrels: they stop feet through another index, which knows no ids), smashing in a fight with a weapon (damage against toughness), mending.
+- **Mending (built 2026-12-03):** *Mend the …* on anything broken: a craft roll (carpenter, joiner, builder, tailor, leatherworker, ropemaker, or *patch & mend*; else Agility at −2D6), tricky, +2 for something sturdy, half an hour. Craft tools help. Mended, it stands as it stood, in the way again and to be sat on. In someone's house it's using their things.
+- **Not yet:** outdoor props (fences, carts, barrels: they stop feet through another index, which knows no ids), smashing in a fight with a weapon (damage against toughness).
 
 ## People meeting a fire (fifth slice, built 2026-11-17)
 - Anyone of the map within 10 m of something burning, on the same floor, drops what they're doing (a line at the top of everyone's day, as answering a wrong is).

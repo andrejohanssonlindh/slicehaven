@@ -151,4 +151,18 @@ describe('the action frame', () => {
     const r = perform('verb:putout', hearth, hearth, doer, world(), ACTIONS);
     expect(r.transgressions).toEqual([]);
   });
+
+  it('what is smashed can be mended (B7): a craft roll, half an hour; craft tools help', () => {
+    const w = world();
+    const ids = (): string[] => offers(stool, stool, doer, w, ACTIONS).map((o) => o.id);
+    expect(ids()).not.toContain('verb:mend');
+    w.states.set(stool.id, stool.kind, 'broken', true);
+    expect(ids()).toContain('verb:mend');
+    const carpenter: Doer = { id: 'hero', dice: (s) => (s === 'H:Snickare' ? { n: 9, mod: 0 } : { n: 0, mod: 0 }) };
+    const r = perform('verb:mend', stool, stool, carpenter, { ...w, carriedKinds: () => ['craft-tools'] }, ACTIONS);
+    expect(r.skill).toBe('H:Snickare');
+    expect(r.roll!.dice).toEqual({ n: 9, mod: 2 });
+    expect(r.events).toContainEqual({ kind: 'time', minutes: 30 });
+    if (r.success) expect(r.events).toContainEqual({ kind: 'state', id: stool.id, key: 'broken', value: false });
+  });
 });

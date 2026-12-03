@@ -2,6 +2,13 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Mending what was smashed (B7)
+
+- **Mend the …** on anything broken: a craft roll (carpenter, joiner, builder, tailor, leatherworker, ropemaker, or the expertise *patch & mend*; without one, Agility at −2D6), tricky, harder for something sturdy, half an hour either way. Craft tools help (+2).
+- Mended, it stands as it stood: in the way again, to be sat on. In someone's house it counts as using their things.
+- **Try it:** in the inn, smash a stool, then tap the wreckage → *Mend the stool*.
+- Tests: 971 unit tests (1 new); the smashing browser test now mends the stool too.
+
 ## 2026-12-03 — Wet clothes are saved (B7)
 
 - How soaked you (and everyone of the map) are is kept in the save; a reload no longer dries you. Saves from before are dropped (version 14).
