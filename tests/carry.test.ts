@@ -5,7 +5,7 @@ import { LIBRARY } from '../src/content/skillweb';
 import { THINGS } from '../src/content/things';
 import { Rng } from '../src/core/rng';
 import { type ActTarget, type ActWorld, type Doer, offers, perform } from '../src/core/world3d/actions';
-import { HAUL_SKILL, aHandFree, actOfStage, carriable, handFor, carryCapacity, hideable, loadFatigue, loadPoints, returnedRegard, stageOf, stray, turnedHalf, wealthOf, worthOf } from '../src/core/world3d/carry';
+import { HAUL_SKILL, aHandFree, actOfStage, carriable, handFor, carryCapacity, hideable, loadFatigue, loadPace, loadPoints, returnedRegard, stageOf, stray, turnedHalf, wealthOf, worthOf } from '../src/core/world3d/carry';
 import type { Dice } from '../src/core/checks';
 import { rollSheet, sheetSpan } from '../src/core/npcsheet';
 import { modelOf } from '../src/core/world3d/things';
@@ -67,6 +67,11 @@ describe('carrying capacity (B6)', () => {
   it('every kilogram over is a load point; load gives base fatigue on the rules\' scale', () => {
     expect([loadPoints(17, 17), loadPoints(17.2, 17), loadPoints(37, 17)]).toEqual([0, 1, 20]);
     expect([0, 8, 9, 16, 17, 24, 25, 32, 33, 40, 41, 48, 49].map(loadFatigue)).toEqual([0, 0, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 10]);
+  });
+
+  it('load slows the walk past 8 points, to 0.6 at the most that can be carried', () => {
+    expect([0, 8, 24, 40].map(loadPace)).toEqual([1, 1, 0.8, 0.6]);
+    expect(loadPace(60)).toBe(0.6);
   });
 
   it('every takeable kind has a weight', () => {

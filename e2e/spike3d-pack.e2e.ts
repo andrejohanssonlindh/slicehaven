@@ -96,8 +96,11 @@ describe('spike3d pack', () => {
     expect(await w('w.pack.loadPoints')).toBeGreaterThan(0);
     await page.waitForFunction(() => ((window as any).spike.world.hurt.hero?.baseFatigue ?? 0) > 0, undefined, { timeout: 5_000 });
     await page.screenshot({ path: `${OUT}pack-overloaded.png` });
+    // Slower than just holding something in both hands (0.7): the load slows the walk too.
+    expect((await w('w.carrying.pace')) as number).toBeLessThan(0.7);
     await w(`(w.acting.act('verb:put-down', null, ${hero}), 0)`);
     await page.waitForFunction(() => ((window as any).spike.world.hurt.hero?.baseFatigue ?? 0) === 0, undefined, { timeout: 5_000 });
+    expect(await w('w.carrying.pace')).toBe(1);
     expect(errors).toEqual([]);
   });
 });

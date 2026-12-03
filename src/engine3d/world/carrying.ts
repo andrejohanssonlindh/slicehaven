@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { THINGS } from '../../content/things';
 import { PERSON_KINDS } from '../../content/people';
 import { orderly } from '../../content/people/order';
-import { type Loose, type LooseSpot, type Stage, actOfStage, loadFatigue, stageOf, stray, turnedHalf, worthOf } from '../../core/world3d/carry';
+import { type Loose, type LooseSpot, type Stage, actOfStage, loadFatigue, loadPace, stageOf, stray, turnedHalf, worthOf } from '../../core/world3d/carry';
 import { unhurt } from '../../core/damage';
 import { type ActTarget, thingName } from '../../core/world3d/actions';
 import { type ActKind, type Wrong, hasLeave, mayDo, shiftRegard, weightOf } from '../../core/world3d/standing';
@@ -46,10 +46,11 @@ export class Carrying {
     return this.w.carry;
   }
 
-  /** How fast the hero walks: something held in both hands slows them. */
+  /** How fast the hero walks: something held in both hands slows them, and so does carrying too much (B6). */
   get pace(): number {
     const carry = this.carry;
-    return carry.held && !carry.hidden && !this.w.figures.inHand.has('hero') ? CARRY_PACE : 1;
+    const arms = carry.held && !carry.hidden && !this.w.figures.inHand.has('hero') ? CARRY_PACE : 1;
+    return arms * loadPace(this.w.pack.loadPoints);
   }
 
   /** What the hero holds (its kind), or null. */

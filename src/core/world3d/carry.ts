@@ -61,6 +61,12 @@ export function loadFatigue(load: number): number {
   return 4 + 2 * Math.ceil((load - 32) / 8);
 }
 
+/**
+ * How fast someone walks under load, as a share of their pace (plan B6): no slower up to 8 points (where fatigue
+ * begins), then a little slower for every point, to 0.6 at the most that can be carried (40).
+ */
+export const loadPace = (load: number): number => Math.max(0.6, 1 - Math.max(0, load - 8) * (0.4 / (OVERLOAD_MAX - 8)));
+
 /** Kilograms in a line: "17 kg", "0.5 kg", "10.5 kg". */
 export const kgText = (kg: number): string => `${Math.round(kg * 10) / 10} kg`;
 

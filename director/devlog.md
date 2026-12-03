@@ -2,6 +2,13 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Slower under a load (B6)
+
+- Carry more than 8 kg past your capacity and you walk slower. It gets a little worse with every kilogram, down to 60% of your pace at the most you can carry.
+- This comes on top of the slower pace for something held in both hands.
+- **Try it:** Hamlet as the shepherd, pick up a sack of grain and walk.
+- Tests: 972 unit tests (1 new); the overloaded-pack browser test checks the pace.
+
 ## 2026-12-03 — Blamed for a fire (B7)
 
 - Set someone's thing alight where no one sees, and the world remembers it for two hours.
