@@ -146,13 +146,24 @@ function adminButton(group: string, label: () => string, on: () => boolean, clic
 // Dynamic scaling: the governor watches frame times and steps quality down (and back up), and says so.
 const governor = new Governor(1000 / 30);
 const noticeEl = document.getElementById('notice')!;
+/** The lines showing, newest last, each until its own time is up: a line that comes soon after another stacks under it rather than wiping it. */
+let notices: { text: string; until: number }[] = [];
 let noticeT = 0;
+const NOTICE_MS = 5000, NOTICE_LINES = 3;
+
+function showNotices(): void {
+  const now = performance.now();
+  notices = notices.filter((n) => n.until > now);
+  noticeEl.replaceChildren(...notices.map((n) => Object.assign(document.createElement('div'), { textContent: n.text })));
+  noticeEl.hidden = !notices.length;
+  clearTimeout(noticeT);
+  if (notices.length) noticeT = window.setTimeout(showNotices, Math.max(50, Math.min(...notices.map((n) => n.until)) - now));
+}
 
 function notify(text: string): void {
-  noticeEl.textContent = text;
-  noticeEl.hidden = false;
-  clearTimeout(noticeT);
-  noticeT = window.setTimeout(() => { noticeEl.hidden = true; }, 5000);
+  // (The same line again only stays longer.)
+  notices = [...notices.filter((n) => n.text !== text), { text, until: performance.now() + NOTICE_MS }].slice(-NOTICE_LINES);
+  showNotices();
 }
 
 /** Apply the tier's quality at the governor's current level. */

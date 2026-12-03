@@ -36,6 +36,7 @@
   pointer-events: none;
 }
 #notice[hidden] { display: none; }
+#notice > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid #ffffff22; }
 /* In a fight a line goes over the view, not over the log at the bottom. */
 body.fighting #notice { bottom: auto; top: 30%; }
 

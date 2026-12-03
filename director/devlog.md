@@ -2,6 +2,10 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Notices stack
+
+- The line at the bottom of the 3D page used to wipe the one before it, so "Lead added" could vanish a moment later under "Your sight is sharp". Now up to three lines stack, each staying its own five seconds; the same line again only stays longer.
+
 ## 2026-12-03 — Items (B6): carrying too much
 
 *Waiting since the first B6 slice: "until fatigue comes, nothing over capacity can be carried." Fatigue came with the fights.*
