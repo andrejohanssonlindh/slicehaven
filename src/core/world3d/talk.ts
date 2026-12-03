@@ -4,6 +4,7 @@ import type { Rng } from '../rng';
 import { type CheckDef, type Memory, type ObjectDef, type SceneState, type Token, apply, attempt, moodLine, openChecks } from '../scene';
 import { type Library, type Setting, type Visitor, conflictBonus, expandObject, limitOf, readPerson, situation, talksLeftWith } from '../skillweb';
 import { type ArgueDef, type Argument, argueOutcome, openArgument } from './argue';
+import { type Helps, helped, toolHelp } from './tools';
 import { type Doer, type Line, type Offer, bestSkill } from './actions';
 import { type AskResult, type LeadDef, type LeadsState, askAbout, heldBack, openLeads, pressed } from './leads';
 import { rollTest } from '../dice';
@@ -102,6 +103,8 @@ export interface TalkCase {
   trade?: TradeCase;
   /** The social conflicts there are, by the talk offer each settles (`content/arguments/`): arguing or threatening for a thing. */
   argues?: Record<string, ArgueDef>;
+  /** What the hero carries, by kind, and what each helps (B6, `tools.ts`): a social try of a kind of effort a tool helps rolls more. */
+  tools?: { carried: readonly string[]; helpsOf: (kind: string) => Helps | undefined; nameOf: (kind: string) => string };
 }
 
 /** A thing the hero holds that belongs to a household, as a talk sees it. */
@@ -473,9 +476,13 @@ export function talk(offer: string, p: TalkPerson, doer: Doer, c: TalkCase, rng:
   const use = best ?? fallback;
   if (!use) return { done: true, hidden: !!check.hidden, success: false, lines: [{ text: 'You have no way to go about it.', tone: 'info' }] };
   const sit = situation(s, check, o, c.hero, c.library, c.place, use.skill);
-  const { result, effects } = attempt(s, check, use.dice, rng, sit);
+  // Tools the hero carries that help this kind of effort (an entertainer's kit to keep someone busy): a bonus (B6).
+  const effort = c.library.hooks.find((x) => x.id === check.id.slice(p.id.length + 1))?.effort;
+  const help = c.tools && effort ? toolHelp(c.tools.carried, [effort], c.tools.helpsOf) : { bonus: 0, tools: [] };
+  const { result, effects } = attempt(s, check, helped(use.dice, help.bonus), rng, sit);
   const lines: Line[] = [];
   if (fallback) lines.push({ text: 'No fitting skill: Presence instead, at −2D6.', tone: 'info' });
+  if (help.bonus) lines.push({ text: `Helped by your ${help.tools.map(c.tools!.nameOf).join(' and ')}: +${help.bonus}.`, tone: 'info' });
   if (sit.notes.length && !check.hidden) lines.push({ text: `(${sit.notes.join('; ')})`, tone: 'info' });
   // Sizing someone up reads them: the truth on a success, a plausible wrong picture on a failure.
   if (check.intention === 'size-up') for (const text of readPerson(o, s, c.hero, c.library, c.place, result.success)) lines.push({ text });

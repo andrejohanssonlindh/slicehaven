@@ -86,6 +86,11 @@ export class Pack {
     return Math.round(kg * 100) / 100;
   }
 
+  /** The kinds of everything the hero carries (held, stowed, packed): tools among them help rolls (B6, `core/world3d/tools.ts`). */
+  get carriedKinds(): string[] {
+    return Object.values(this.carry.loose).filter((l) => onHero(l)).map((l) => l.kind);
+  }
+
   /**
    * The hero's kit (`content/things/kit.ts`): the pack on their back and what is in it, given with their gear
    * (`Gear.outfit`). What was the last hero's kit goes; things they put in the pack from the world stay, where they lie.

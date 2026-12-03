@@ -15,7 +15,8 @@
 - **Not yet:** the *Animal* package waits for kinds of creature (C3). *Craft tools* are the portable roll of tools; the workshop the book gives you comes later.
 - **The default shepherd** carries wilderness gear.
 - **If it doesn't all fit,** the side pouch is fitted at the start, and anything still left over is put down at your feet.
-- **Later:** what a bundle does. It should help the skills it's for (thief's tools for picking locks, a medical kit for treating wounds), when tools that help skills come.
+- **What a bundle does (built 2026-12-03):** carried anywhere on you (in hand, on you, pockets or pack), it helps the rolls it fits by **+2**, the rules' bonus for helpful equipment (+4 makes +1D6; different tools add up, two of the same help once). A line says so: "Helped by your wilderness gear: +2." Wilderness gear: making a fire where you stand. Thief's tools: picking locks, climbing (the grapnel). Medical kit: tending the hurt and sick. Musical instrument: performing. Entertainer's kit: performing, keeping someone busy, gambling. Beauty kit: impressing, sweet-talk. Hunting gear: tracking, foraging. Fishing gear: foraging. Research gear: working things out, lore. Craft tools: crafting. Writing, mystic and weapon-care gear help nothing the world rolls yet. It works on things through the action frame and on single talk tries; **not yet** in the rounds of an argument, or for the map's people.
+- **Where:** a kind's `helps` (`{ with: efforts or verbs, bonus }`, in `content/things/kinds/kits.ts`), the rule `core/world3d/tools.ts`, used by `perform` (`ActWorld.carriedKinds`) and by talk (`TalkCase.tools`). Tests: `tests/tools.test.ts`.
 
 ## How you use it (phone first)
 - **Pack** button, bottom left above *You*. The sheet shows the pockets, then the pack with its two side columns ("no add-on" when empty).
@@ -32,7 +33,7 @@
 - **A new item:** an entry in `goods.ts` with size, shape, weight and value, plus a model file. **A new pack or add-on:** an entry in `packs.ts`.
 
 ## Later (not built)
-- **Bundles that help skills** (tools; see above).
+- **Better or poorer tools** (finer gear +1D6, makeshift −1D6), tools a task needs (surgery without instruments hurts), and tools in argument rounds.
 - **Weapons in the grid and on straps:** a weapon strap as an add-on, a quiver. Today, weapons you own are carried "on you" outside the grid, as before.
 - **Taking off the pack** and putting it down, and containers (a chest) as grids you open.
 - **Over capacity → base fatigue**, once fatigue from load comes (the carried-weight rule wasn't found, so we start without it). Until then, nothing over capacity can be picked up.

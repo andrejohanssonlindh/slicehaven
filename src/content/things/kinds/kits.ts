@@ -27,10 +27,32 @@ const ROWS: Record<string, Row> = {
   'weapon-care-kit': { pkg: 'Vapenvårdsutrustning', name: 'weapon care kit', look: 'A roll of whetstones, oil, rags and spare straps.', shape: [2, 1], kg: 0.6, value: 20, size: [0.22, 0.1, 0.08], colour: 0x4a4a4a },
 };
 
+/**
+ * What each bundle helps (B6, `core/world3d/tools.ts`): kinds of effort (skill tags, as the hooks say) and verbs. The
+ * rules give helpful equipment a bonus on the roll; a package is "a reasonable amount" of ordinary gear, so +2 (finer
+ * gear, more, later). Writing, mystic and weapon-care gear help nothing the world can roll yet.
+ */
+const TOOL_BONUS = 2;
+const HELPS: Record<string, string[]> = {
+  'fishing-gear': ['forage'],
+  'research-gear': ['analyse', 'lore'],
+  'craft-tools': ['craft'],
+  'hunting-gear': ['track', 'forage'],
+  'medical-kit': ['heal'],
+  'musical-instrument': ['perform'],
+  'beauty-kit': ['impress', 'sweet-talk'],
+  // (Picks and files for locks; the rope and grapnel for climbing.)
+  'thief-tools': ['pick', 'climb'],
+  'entertainers-kit': ['perform', 'distract', 'gamble'],
+  // (Dry tinder and a kettle: a fire made where you stand.)
+  'wilderness-gear': ['makefire'],
+};
+
 export default [
   { id: 'gear-bundle', is: 'tool', abstract: true, size: 'bag', spot: 8 },
   ...Object.entries(ROWS).map(([id, r]): ThingDef => {
     const model = bundle(...r.size, r.colour);
-    return { id, is: 'gear-bundle', name: r.name, look: r.look, package: r.pkg, shape: r.shape, weight: r.kg, value: r.value, model, draw: () => model.draw(0) };
+    const helps = HELPS[id];
+    return { id, is: 'gear-bundle', name: r.name, look: r.look, package: r.pkg, shape: r.shape, weight: r.kg, value: r.value, ...(helps ? { helps: { with: helps, bonus: TOOL_BONUS } } : {}), model, draw: () => model.draw(0) };
   }),
 ] satisfies ThingDef[];

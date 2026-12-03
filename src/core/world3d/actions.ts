@@ -9,6 +9,7 @@ import type { Thing, ThingDef, Things } from './things';
 import type { LeadStudy } from './leads';
 import type { CultureDef, Welcome, Wrong } from './standing';
 import type { Wealth } from './carry';
+import { helped, toolHelp } from './tools';
 
 /**
  * Actions on things (plan item B3, the frame: B3a). Whatever is tried, a hearth, a stool, later the smith's furnace or
@@ -98,6 +99,8 @@ export interface ActWorld {
   carried?: (doer: string) => number;
   /** Is there room in the doer's pockets or pack for a thing of this kind now (plan B6)? Left out: no pack, no room. */
   packRoom?: (doer: string, kind: string) => boolean;
+  /** The kinds of everything the doer carries (held, on them, pockets, pack): tools among them help rolls (B6). Left out: nothing. */
+  carriedKinds?: (doer: string) => string[];
 }
 
 /** What the owner gate asks of the world (plan B3c). */
@@ -197,6 +200,8 @@ export interface ActRoll {
    * attribute then, at −2D6 (`core/attributes.ts`). Without one, no skill means no roll and no success.
    */
   attr?: string;
+  /** The kind of effort (a skill tag: `pick`, `search`), as a hook says: tools that help it help the roll (B6, `tools.ts`). */
+  effort?: string;
 }
 
 /** A plain verb (`content/actions/verbs/`, one file each). */
@@ -377,7 +382,7 @@ function fromEffect(e: Effect): Outcome | null {
 function hookVerb(h: HookDef, target: ActTarget, t: Thing, lib: Library): VerbDef {
   const c = instantiate(h, { id: target.id, name: thingName(t), kind: t.id, tags: t.tags } as never, lib);
   const outs = (es: Effect[]): Outcome[] => es.map(fromEffect).filter((o): o is Outcome => o !== null);
-  return { id: h.id, label: c.label, on: { kind: t.id }, roll: { skills: c.skills, difficulty: c.difficulty }, success: outs(c.success), failure: outs(c.failure) };
+  return { id: h.id, label: c.label, on: { kind: t.id }, roll: { skills: c.skills, difficulty: c.difficulty, effort: h.effort }, success: outs(c.success), failure: outs(c.failure) };
 }
 
 /** Carry out outcomes: states and flags change now; the rest goes back as events. */
@@ -459,7 +464,10 @@ export function perform(offer: string, target: ActTarget | null, at: Spot, doer:
     const use = best ?? fallback;
     if (use) {
       skill = use.skill;
-      roll = rollTest(use.dice, difficulty, world.rng);
+      // Tools the doer carries that help this verb or kind of effort: a bonus on the roll (B6).
+      const help = toolHelp(world.carriedKinds?.(doer.id) ?? [], [v.id, ...(v.roll.effort ? [v.roll.effort] : [])], (k) => (world.things.has(k) ? world.things.get(k).helps : undefined));
+      roll = rollTest(helped(use.dice, help.bonus), difficulty, world.rng);
+      if (help.bonus) events.push({ kind: 'say', line: { text: `Helped by your ${help.tools.map((k) => thingName(world.things.get(k))).join(' and ')}: +${help.bonus}.`, tone: 'info' } });
       success = !!roll.success;
       if (fallback) {
         // Say which skill was missing and what stood in (the director wondered why making a fire wasn't Survival: it is).

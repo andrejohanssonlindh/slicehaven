@@ -142,6 +142,7 @@ export class Acting {
       },
       carried: (doer) => (doer === 'hero' ? w.pack.carriedKg : 0),
       packRoom: (doer, kind) => doer === 'hero' && w.pack.hasRoom(kind),
+      carriedKinds: (doer) => (doer === 'hero' ? w.pack.carriedKinds : []),
       holding: (doer) => (doer === 'hero' ? w.carrying.holding : null),
       stowed: (doer) => (doer === 'hero' ? gear.stowed.map((s) => s.kind) : []),
       handFor: (doer, kind) => (doer === 'hero' ? gear.handFor(kind) : null),

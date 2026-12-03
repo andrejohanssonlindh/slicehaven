@@ -104,6 +104,19 @@ describe('spike3d actions', () => {
     expect(errors).toEqual([]);
   });
 
+  it('the shepherd\'s wilderness gear helps make a fire in the Wilds (tools that help, B6)', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=wilds', { storage: quick });
+    await ready(page);
+    const w = evalIn(page);
+    await page.waitForTimeout(1000);
+    expect(await w('w.pack.carriedKinds.includes("wilderness-gear")')).toBe(true);
+    const r = (await w(`w.acting.act('verb:makefire', null, { id: 'hero', dice: () => ({ n: 3, mod: 0 }) })`)) as { done: boolean; roll?: { dice: { n: number; mod: number } }; events: { kind: string; line?: { text: string } }[] };
+    expect(r.done).toBe(true);
+    expect(r.roll!.dice).toEqual({ n: 3, mod: 2 });
+    expect(r.events.some((e) => e.kind === 'say' && /Helped by your wilderness gear: \+2/.test(e.line!.text))).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
   it('a torch put out goes dark and gives no fire to the field', async () => {
     const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
     await ready(page);

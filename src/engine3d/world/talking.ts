@@ -237,6 +237,7 @@ export class Talking {
       hero, flags: w.flags, memory: w.talkMemory, library: LIBRARY, leads: { state: w.leads, defs: LEADS, hours: w.worldHours }, argues: ARGUMENTS,
       hasLeave: (house) => hasLeave(w.standing, house, w.worldHours),
       money: w.pack.money,
+      tools: { carried: w.pack.carriedKinds, helpsOf: (k) => (THINGS.has(k) ? THINGS.get(k).helps : undefined), nameOf: (k) => thingName(THINGS.get(k)) },
       ...(holding ? { holding } : {}),
       ...(who ? { nerve: { afraid: who.afraid, bold: who.bold } } : {}),
       ...(trade ? { trade } : {}),

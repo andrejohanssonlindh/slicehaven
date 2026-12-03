@@ -12,6 +12,7 @@ import { type Shape, circle } from './space';
 import { type StateDef, placedId } from './state';
 import { BURN_STATES, type Material } from './effects';
 import type { TreeModel } from './tree';
+import type { Helps } from './tools';
 
 /**
  * Kinds of thing: what a well, a palisade or an oak *is*, in one place. Each kind is a `ThingDef` (one file each, in
@@ -123,6 +124,12 @@ export interface ThingDef {
   purse?: boolean;
   /** An equipment package of the creator this bundle is (its Swedish key, `Tjuvutrustning`; plan B6). */
   package?: string;
+  /**
+   * A tool (plan B6, `core/world3d/tools.ts`): carried anywhere on the doer, it helps rolls for these kinds of effort
+   * (skill tags, as the hooks say: `pick`, `heal`) or these verbs (`makefire`), by `bonus` pips (+2 for a fitting tool;
+   * +4 is +1D6, the rules' bonus for helpful equipment).
+   */
+  helps?: Helps;
   /** What it is worth, in coins (a first guess until prices come with B6): taking it weighs more against a poor owner. */
   value?: number;
   /** How much it matters to its owner beyond its price (a guard's sword, an heirloom): 0 to 3, each step half as much again. */

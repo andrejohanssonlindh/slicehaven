@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — Items (B6): tools that help
+
+- **Your equipment bundles now do something.** Carried anywhere on you, a bundle adds **+2** to the rolls it fits, as the rules give helpful equipment a bonus. Two different tools add up (+4 is +1D6); two of the same help once.
+- A line says it: *"Helped by your wilderness gear: +2."*
+- **What helps what** (a first pass, mine to tune): wilderness gear helps you make a fire; thief's tools help with locks and climbing; a medical kit with tending; a musical instrument and an entertainer's kit with performing (the kit also keeps someone busy and helps gambling); a beauty kit with impressing and sweet-talk; hunting gear with tracking and foraging; fishing gear with foraging; research gear with working things out and lore; craft tools with crafting.
+- **Try it:** the default shepherd carries wilderness gear: in the Wilds, tap the hero → *Make a fire here*.
+- **Not yet:** better or poorer tools; tools a job needs (surgery without instruments); tools in the rounds of an argument; tools for the map's people. Writing, mystic and weapon-care gear help nothing the world rolls yet.
+- Tests: 969 unit tests (4 new); one new browser test (the shepherd's fire).
+
 ## 2026-12-03 — Leads (B11): overheard, and gone cold
 
 - **Overheard:** a lead file can say what people say of it among themselves, and who says it. When two of the map's people stand together (the same pairs that pass word of you around, once an hour a pair) and you're within hearing, about 7 m for an ordinary ear and less through a wall, you hear the line and get the lead. What you know of it starts with what you overheard.
