@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { THINGS } from '../../content/things';
-import { BURNING, FIRE_BLAME, FIRE_REACTION } from '../../content/effects/burning';
+import { BURNING, FIRE_BLAME, FIRE_CRY, FIRE_REACTION } from '../../content/effects/burning';
 import type { Wrong } from '../../core/world3d/standing';
 import { PERSON_KINDS } from '../../content/people';
 import { temperOf } from '../../content/people/temper';
@@ -159,6 +159,20 @@ export class Effects {
         const d = Math.hypot(t.x - a.x, t.z - a.z);
         if (d < best) { best = d; near = t; }
       }
+      const bold = temperOf(PERSON_KINDS.resolve(c.who).chain) >= FIRE_REACTION.fightAt;
+      // Out of sight of it: one fighting a fire keeps at it while it burns; one who hears the cry comes if they'd fight it.
+      if (!near) {
+        const was = c.mind.fire && ablaze.find((t) => t.id === c.mind.fire!.thing.id);
+        if (was && c.mind.fire!.fight) continue;
+        const cry = c.mind.senses.heard.find((h) => h.kind === FIRE_CRY);
+        if (cry) {
+          let d = FIRE_REACTION.cryNear;
+          for (const t of ablaze) {
+            const e = Math.hypot(t.x - cry.x, t.z - cry.z);
+            if (t.house === cry.house && t.level === cry.level && e < d && ((!!t.house && t.house === c.mind.home) || bold)) { d = e; near = t; }
+          }
+        }
+      }
       if (!near) {
         if (c.mind.fire) {
           delete c.mind.fire;
@@ -170,8 +184,12 @@ export class Effects {
       this.blame(c, near);
       if (c.mind.fire?.thing.id === near.id) continue;
       const theirs = !!near.house && near.house === c.mind.home;
-      const bold = temperOf(PERSON_KINDS.resolve(c.who).chain) >= FIRE_REACTION.fightAt;
       const fight = theirs || bold;
+      // Who goes to fight it raises the cry, for others to come (once for each fire they take on).
+      if (fight) {
+        w.senses.makeNoise({ x: a.x, z: a.z, house: a.house, level: a.stair ? 0 : a.level, loud: FIRE_REACTION.cry, kind: FIRE_CRY, by: c.who.id });
+        w.onSpeak?.(c.who.id, w.talking.talkPerson(c.who.id)?.name ?? c.who.id, t('fire.cry', 'Fire! Fire! Bring water!'));
+      }
       // (A bucket standing free on their floor, nearest them; not one someone already took.)
       let bucket: ActTarget | undefined;
       if (fight && !w.carrying.heldBy(c.who.id)) {

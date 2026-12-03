@@ -2,6 +2,14 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-03 — "Fire! Bring water!" (B7)
+
+- Whoever goes to fight a fire cries out. Anyone who hears it and would fight it (it's their home, or they're bold, like the guard) comes running from the street or another floor.
+- Once fighting a fire they stay at it while it burns, even out of sight of it.
+- **Try it:** set a stool alight in a home with the guard nearby outside.
+- Tests: a new browser test (the guard outside hears the cry and comes). The innkeeper test now waits a frame instead of racing it. The bucket test keeps the others out so it tests only the bucket.
+- Also: **Q54** asks about locks on chests and better or poorer tools.
+
 ## 2026-12-03 — Chests you open (B6)
 
 - Tap a footlocker, then **Open the footlocker**: the Pack sheet opens with the footlocker's grid under your pack.

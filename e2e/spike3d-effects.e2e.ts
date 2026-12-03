@@ -105,12 +105,45 @@ describe('spike3d effects', () => {
     await w(`(w.states.set(${JSON.stringify(f.stool.id)}, 'stool', 'burning', 1), 0)`);
     await w('(w.effects.round(), 0)');
     expect(await w(`w.cast.find((c) => c.who.id === ${JSON.stringify(f.who)}).mind.fire.bucket.id`)).toBe(f.bucket.id);
+    // (Only them: no one else who heard the cry comes to beat it out first.)
+    await w(`(w.cast.forEach((x) => { if (x.who.id !== ${JSON.stringify(f.who)}) { x.mind.senses.heard = []; delete x.mind.fire; } }), 0)`);
     await page.waitForFunction((a) => (window as any).spike.world.carry.loose[a.b]?.by === a.who, { b: f.bucket.id, who: f.who }, { timeout: 30_000 });
     await page.screenshot({ path: `${OUT}fire-bucket.png` });
     // (Keep it burning until they have doused it with the bucket in their hands.)
     await page.waitForFunction((who) => (window as any).spike.world.acting.recentActs.some((a: { who: string; offer: string }) => a.who === who && a.offer === 'verb:douse'), f.who, { timeout: 40_000 });
     await w(`(w.states.set(${JSON.stringify(f.stool.id)}, 'stool', 'burning', 0), w.effects.round(), 0)`);
     expect(await w(`(() => { const l = w.carry.loose[${JSON.stringify(f.bucket.id)}]; return !l.by && !!l.at; })()`)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  it('who fights a fire cries out, and the guard outside who hears it comes too', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    const r = (await w(`(() => {
+      for (const hs of w.houses) {
+        const id = hs.built.place.id, c = w.cast.find((x) => x.who.home === id);
+        if (!c) continue;
+        const stool = hs.furniture.map((g) => w.acting.targetOf(g)).find((t) => t.kind === 'stool' && t.level === 0);
+        if (!stool) continue;
+        const put = (who, x, z, house) => { const a = who.mind.actor; a.legs = []; a.stair = null; a.foot = null; a.x = x; a.z = z; a.house = house; a.level = 0; };
+        w.placeHeroAt(stool.x + 1, stool.z + 1, 0);
+        put(c, stool.x + 1.5, stool.z + 1, id);
+        // The guard: out in the street, by the door, where the fire can't be seen.
+        const guard = w.cast.find((x) => x.who.id === 'guard'), door = w.houseIndex.byId(id);
+        put(guard, door.x + 3, door.z + 3, null);
+        w.states.set(stool.id, 'stool', 'burning', 1);
+        w.effects.round();
+        const heard = guard.mind.senses.heard.map((h) => h.kind);
+        w.effects.round();
+        return { stool: stool.id, keeper: c.mind.fire?.thing.id ?? null, heard, guard: guard.mind.fire ? { id: guard.mind.fire.thing.id, fight: guard.mind.fire.fight } : null };
+      }
+      return null;
+    })()`)) as { stool: string; keeper: string | null; heard: string[]; guard: { id: string; fight: boolean } | null } | null;
+    expect(r).not.toBeNull();
+    expect(r!.keeper).toBe(r!.stool);
+    expect(r!.heard).toContain('fire-cry');
+    expect(r!.guard).toEqual({ id: r!.stool, fight: true });
     expect(errors).toEqual([]);
   });
 
@@ -160,7 +193,8 @@ describe('spike3d effects', () => {
     await w(`(() => { const a = w.cast.find((c) => c.who.id === 'keeper').mind.actor; a.legs = []; a.stair = null; a.foot = null; a.x = ${stool.x + 2.5}; a.z = ${stool.z + 1.5}; a.house = 'inn'; a.level = 0; return 0; })()`);
     await w(`(w.states.set(${JSON.stringify(stool.id)}, 'stool', 'burning', 2), 0)`);
     await w('(w.effects.round(), 0)');
-    expect(await w("w.schedule.minds.find((m) => m.id === 'keeper').doing")).toBe('firefight');
+    // (What they do changes on the next frame, not in the round.)
+    await page.waitForFunction(() => (window as any).spike.world.schedule.minds.find((m: { id: string }) => m.id === 'keeper').doing === 'firefight', undefined, { timeout: 10_000 });
     await page.waitForFunction(`window.spike.world.acting.recentActs.some((a) => a.who === 'keeper' && a.offer === 'verb:douse')`, undefined, { timeout: 40_000 });
     expect(errors).toEqual([]);
   });
