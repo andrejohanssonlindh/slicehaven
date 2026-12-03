@@ -105,6 +105,9 @@ describe('spike3d effects', () => {
     await w("(w.walkIn('inn'), 0)");
     await page.waitForFunction(() => !(window as any).spike.world.walking, undefined, { timeout: 30_000 });
     expect(await w("w.effects.wetOf('hero')")).toBe(2);
+    // Saved: what the save keeps of it comes back.
+    expect(await w("w.saveState().soaked.hero")).toBe(2);
+    expect(await w("(() => { const s = w.saveState().soaked; w.effects.soakedFrom({}); const dry = w.effects.wetOf('hero'); w.effects.soakedFrom(s); return [dry, w.effects.wetOf('hero')]; })()")).toEqual([0, 2]);
     expect(errors).toEqual([]);
   });
 });

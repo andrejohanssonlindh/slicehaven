@@ -31,7 +31,7 @@ The rules already have most of this **for people**, from the fight rules: *ignit
 ## Wet people (third slice, built 2026-11-17)
 - Out in the rain your clothes soak: wet (−1D6 against fire) in about two and a half minutes of play, soaked through (−2D6) in five, twice as fast in a storm. Standing out in a downpour is −4D6 while you're in it (the rules' numbers).
 - Under a roof you dry in about ten minutes, by a lit fire (a hearth too) in two; out of doors when the rain stops, slower.
-- The *You* sheet says how wet you are. Everyone of the map gets wet the same way. Not saved yet (a reload dries you).
+- The *You* sheet says how wet you are. Everyone of the map gets wet the same way. Saved (since 2026-12-03: a reload no longer dries you).
 
 ## Things that break (fourth slice, built 2026-11-17)
 *Your playtest note: a wall of stools in a doorway.*

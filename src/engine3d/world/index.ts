@@ -98,6 +98,8 @@ export interface WorldState {
   noticed: { seen: string[]; tried: Record<string, number> };
   /** Blood on the ground (`engine3d/blood.ts`). */
   blood: SavedStain[];
+  /** How soaked people's clothes are, by id, in dice against fire (`effects.ts`, plan B7). */
+  soaked: Record<string, number>;
 }
 
 export class SpikeWorld {
@@ -733,6 +735,7 @@ export class SpikeWorld {
       talk: structuredClone(this.talkMemory), leads: structuredClone(this.leads), standing: structuredClone(this.standing), carry: structuredClone(this.carry), hurt: structuredClone(this.hurt),
       noticed: { seen: [...this.noticed], tried: { ...this.noticeTried } },
       blood: this.bleeding.blood.toJSON(),
+      soaked: this.effects.soakedJSON(),
     };
   }
 
@@ -744,6 +747,7 @@ export class SpikeWorld {
     // What fights left: those knocked out or killed lie where they fell (B8a).
     this.hurt = s.hurt ? structuredClone(s.hurt) : {};
     this.bleeding.blood.fromJSON(s.blood ?? []);
+    this.effects.soakedFrom(s.soaked ?? {});
     this.fights.layDown();
     this.carry = s.carry ? structuredClone(s.carry) : newCarry();
     this.standing = s.standing ? structuredClone(s.standing) : newStanding();

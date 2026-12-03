@@ -131,8 +131,19 @@ export class Effects {
     }
   }
 
-  /** How soaked each person's clothes are, in dice against fire (0..2: the rules' soaked clothes −1D6, soaked through −2D6). Not saved. */
+  /** How soaked each person's clothes are, in dice against fire (0..2: the rules' soaked clothes −1D6, soaked through −2D6). Saved. */
   private readonly soaked = new Map<string, number>();
+
+  /** How soaked everyone is, for the save. */
+  soakedJSON(): Record<string, number> {
+    return Object.fromEntries(this.soaked);
+  }
+
+  /** Take back how soaked everyone was. */
+  soakedFrom(s: Record<string, number>): void {
+    this.soaked.clear();
+    for (const [id, n] of Object.entries(s)) if (n > 0) this.soaked.set(id, n);
+  }
 
   /**
    * Dice of wet on someone now: their soaked clothes, or the rain itself if they stand out in it and it's worse (a
