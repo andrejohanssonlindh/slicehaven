@@ -1,3 +1,4 @@
+import type { WaterKind } from './water';
 import type { Welcome } from './standing';
 import type { Size } from './carry';
 import type { FSource, SourceKind } from './filaments3d';
@@ -133,6 +134,12 @@ export interface ThingDef {
    * (the map's `"lead"`). Read with *Read the …*, by someone who knows the script.
    */
   writing?: { script: string; text?: string; lead?: string };
+  /** Water can be drawn from it, of this kind (plan B14): a well's is clean. */
+  water?: WaterKind;
+  /** It holds water (a waterskin, plan B14): what is in it is its state `water` (a `WaterKind`). */
+  liquid?: true;
+  /** Water can be boiled in it over a fire (a pan, the kettle in wilderness gear; plan B14). */
+  boils?: true;
   /** An equipment package of the creator this bundle is (its Swedish key, `Tjuvutrustning`; plan B6). */
   package?: string;
   /**

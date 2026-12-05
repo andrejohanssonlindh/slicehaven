@@ -14,12 +14,13 @@ const loose = (id: string): Pick<ThingDef, 'model' | 'draw'> => {
 };
 
 export default [
-  { id: 'waterskin', is: 'container', look: 'A leather waterskin, full.', size: 'bag', shape: [2, 3], weight: 1, value: 2, spot: 8, ...loose('waterskin') },
+  // (What is in it is its state `water`, plan B14: clean from a well, lake water, puddle water.)
+  { id: 'waterskin', is: 'container', look: 'A leather waterskin, full.', size: 'bag', shape: [2, 2], weight: 1, value: 2, spot: 8, liquid: true, states: { water: { default: 'clean' } }, ...loose('waterskin') },
   // (No bread in the price list: our own price.)
   { id: 'loaf', is: 'food', look: 'A loaf of dark bread.', size: 'bag', shape: [2, 1], weight: 0.5, value: 0.2, spot: 8, ...loose('loaf') },
   { id: 'tinderbox', is: 'tool', look: 'A tin tinderbox: flint, steel and dry tinder.', size: 'pocket', shape: [1, 1], weight: 0.2, value: 3, spot: 12, ...loose('tinderbox') },
   // (An odd shape: the pan and its handle.)
-  { id: 'pan', is: 'tool', look: 'An iron pan with a long handle.', size: 'bag', shape: ['##..', '####'], weight: 0.6, value: 20, spot: 8, ...loose('pan') },
+  { id: 'pan', is: 'tool', look: 'An iron pan with a long handle.', size: 'bag', shape: ['##..', '####'], weight: 0.6, value: 20, spot: 8, boils: true, ...loose('pan') },
   // The hero's money (plan B6): coins in a purse, counted in silver (`Loose.coins`).
   // Something written (plan B11): read with *Read the …* by who knows its script (Asharian is written in the Jargian
   // script). Paper burns as straw does. A placed letter may carry its own lead (the map's "lead"); the pilgrim's has one.

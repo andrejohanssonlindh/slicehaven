@@ -51,6 +51,12 @@ The rules already have most of this **for people**, from the fight rules: *ignit
 - **Moving off as it spreads (built 2026-12-05):** the world gives each the burning thing nearest them, and every second and a half they look again: who keeps away moves off when it's within 4 m of them, who fights it goes up to the next thing that caught. The cry is raised once, not again for each thing it spreads to.
 - **Not yet:** running from a fire that blocks the way out (they move off along the line from it, not toward a door).
 
+## Sickness from bad water (built 2026-12-05, with B14)
+- Drinking lake or stream water is a hidden Vitality roll against 6, puddle water against 10. Failed, a sickness: the rules' **infection** (1/4 from the lake, 1/6 from a puddle), merged as the rules merge them, so drinking bad water again makes it worse.
+- An infection adds its level to base fatigue. Every day of world time it's a death roll against its difficulty: two advantages and it's gone, failed and you die of it (the book's last day at −1D6 is folded into that roll). The book gives no numbers for bad water, so these are ours, in its terms (`content/effects/water.ts`).
+- Boiling makes any water clean. The day's count isn't saved: a reload starts the day again.
+- Also fixed: the world rolled the hero with no dice in a fire (it only knew the map's people's sheets); it now rolls the hero's own sheet.
+
 ## Next slices (not built)
 1. **Fear and other effects on the mind** with B8f and magic (B9): a spell is an ability that applies effects.
 2. **Houses burning** (thatch catches, a house fire is 3D6–5D6), grass and trees.

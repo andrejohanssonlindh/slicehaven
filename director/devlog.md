@@ -2,6 +2,17 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-05 — Water by where it came from (B14)
+
+- Water now carries where it came from: the **well** (new, on the Hamlet green) is clean, the **lake** shore gives lake water, and a **puddle** after rain is worse.
+- You can *Drink from the well*, *Fill your waterskin* at the well or on the shore, and *Drink the water here* on the shore or by a puddle.
+- Everyone now carries a waterskin (made a little smaller, 2×2 cells, so it fits beside the biggest packages). The Pack sheet says what's in it and has a **Drink** button.
+- *Boil your water* on a lit fire takes 20 minutes and needs a pan or the kettle in the wilderness gear. The water is clean after.
+- Lake and puddle water may make you sick. It's a hidden Vitality roll; if it fails you get the rules' infection: base fatigue, and a death roll each day until two advantages heal it. Numbers in [effects](design/effects.md).
+- **Fixed on the way:** in a fire the world was rolling the hero with no dice at all (it only knew the map's people's sheets). It now uses the hero's own sheet.
+- **Try it:** Hamlet: walk to the lake south-west of the green, tap where you stand → *Fill your waterskin here*, then open the Pack and tap the skin.
+- Tests: unit tests (the water rules, the infection day, the verbs and gates) and a browser test (well, shore, Pack sheet, boiling at the inn's hearth). The pack and fire browser tests pass whole.
+
 ## 2026-12-05 — Letters you read (B11, carried leads)
 
 - Something written is now a kind of thing: a **letter**, with its script, its words and the lead it gives. *Read the letter* works on the ground, or from the Pack sheet (tap it, **Read**). There's no roll: you know the script or you don't. The scripts are the written languages from the character creator.

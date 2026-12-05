@@ -12,5 +12,5 @@ export const HERO_KIT = {
   /** A purse with the hero's silver in it (plan B6), in a pocket. */
   purse: 'purse',
   /** What everyone has besides their packages, by kind (laid where they first fit, after the packages). */
-  items: ['side-pouch', 'loaf', 'tinderbox'],
+  items: ['side-pouch', 'loaf', 'tinderbox', 'waterskin'],
 };

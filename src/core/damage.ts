@@ -381,6 +381,9 @@ const mergeInfection = (o: Injuries['infection'], level: number, diff: number) =
   return { level: m.a, diff: m.diff };
 };
 
+/** Catch an infection (bad water, plan B14): merged with one there is, as the rules merge them. */
+export const infect = (i: Injuries, level: number, diff: number): Injuries => ({ ...i, infection: mergeInfection(i.infection, level, diff) });
+
 /** Add wounds to a part: up to 3; past that, an infection 3/20, and each one after +0/+2. */
 function addWounds(i: Injuries, part: BodyPart, n: number): void {
   for (let k = 0; k < n; k++) {
@@ -639,6 +642,22 @@ export function endOfPhase(before: Injuries, vitality: Dice, rng: Rng): PhaseEnd
     else if ((r.advantages ?? 0) >= 1) { i.ignited = null; notes.push('fire out'); }
   }
   return { injuries: i, rolls, notes };
+}
+
+/**
+ * A day with an infection (the rules): a death roll against its difficulty, +1D6 for a whole day in bed (ours: the
+ * book's +4 is a bonus on the roll); two advantages and it is healed. Failed: dead of it (the book's last day at −1D6 is
+ * folded into the roll that failed). Nothing changes without an infection.
+ */
+export function infectionDay(before: Injuries, vitality: Dice, rng: Rng, inBed = false): { injuries: Injuries; roll: Roll | null; notes: string[] } {
+  if (!before.infection || before.dead) return { injuries: before, roll: null, notes: [] };
+  const i: Injuries = { ...before };
+  const pool = withPenalty(vitality, i, { kind: 'death' });
+  const roll = rollTest(inBed ? { ...pool, n: pool.n + 1 } : pool, i.infection!.diff, rng, 'Death roll');
+  const notes: string[] = [];
+  if (!roll.success) { i.dead = true; notes.push('died of the infection'); }
+  else if ((roll.advantages ?? 0) >= 2) { i.infection = null; notes.push('infection healed'); }
+  return { injuries: i, roll, notes };
 }
 
 /** Short effects end after the person's next active phase. */

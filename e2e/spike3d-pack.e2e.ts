@@ -1,4 +1,4 @@
-/* Browser test: the pack (B6): the hero starts with a pack and kit in pockets and pack; the sheet shows the grids; an add-on is fitted on a side; a thing is taken out, put back from the hand, put down and packed again from the ground; auto-pack; it all stays through a reload. */
+/* Browser test: the pack (B6), and water in a skin (B14): the hero starts with a pack and kit in pockets and pack; the sheet shows the grids; an add-on is fitted on a side; a thing is taken out, put back from the hand, put down and packed again from the ground; auto-pack; it all stays through a reload. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
 
@@ -24,7 +24,7 @@ describe('spike3d pack', () => {
     // The kit: a pack worn, the rest laid in; the tinderbox in a pocket.
     expect(await w('w.pack.worn?.l.kind')).toBe('backpack');
     const kinds = (await w('w.pack.items.map((i) => w.carry.loose[i.id].kind).sort()')) as string[];
-    expect(kinds).toEqual(['loaf', 'purse', 'side-pouch', 'tinderbox', 'wilderness-gear']);
+    expect(kinds).toEqual(['loaf', 'purse', 'side-pouch', 'tinderbox', 'waterskin', 'wilderness-gear']);
     expect(await w(`w.carry.loose[${JSON.stringify(await idOf('purse'))}].in.grid`)).toBe('pocket:0');
     expect(await w(`w.carry.loose[${JSON.stringify(await idOf('tinderbox'))}].in.grid`)).toMatch(/^pocket:/);
     expect(await w('w.pack.carriedKg')).toBeGreaterThan(4);
@@ -158,4 +158,51 @@ describe('spike3d pack', () => {
     expect(await w('w.carrying.pace')).toBe(1);
     expect(errors).toEqual([]);
   });
+  it('water (B14): drink at the well; fill the waterskin on the lake shore; it says lake water; boil it clean at the hearth', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=hamlet&nogov', { storage: easy });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    await page.waitForTimeout(1500);
+    const hero = '{ id: "hero", dice: () => ({ n: 3, mod: 0 }) }';
+    // The well on the green.
+    const well = (await w(`(() => { const p = w.layout.props.find((q) => q.kind === 'well'); return { id: p.kind + "@" + Math.round(p.x * 10) + "," + Math.round(p.z * 10), kind: p.kind, x: p.x, z: p.z, level: 0, house: null }; })()`)) as { x: number; z: number };
+    await w(`(w.placeHeroAt(${well.x + 1.2}, ${well.z}), 0)`);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}water-well.png` });
+    const d = (await w(`w.acting.act('verb:drink', ${JSON.stringify(well)}, ${hero})`)) as { done: boolean; events: { kind: string; water?: string }[] };
+    expect(d.events).toContainEqual({ kind: 'drink', water: 'clean' });
+    // The skin from the kit, full of clean water.
+    const skin = (await w(`Object.keys(w.carry.loose).find((id) => w.carry.loose[id].kind === 'waterskin')`)) as string;
+    expect(skin).toBeTruthy();
+    const water = () => w(`w.states.get(${JSON.stringify(skin)}, 'waterskin', 'water')`);
+    expect(await water()).toBe('clean');
+    // The lake shore: walk out from the middle of the lake to where it is still within reach.
+    const shore = (await w(`(() => {
+      const L = w.ground.lake, v = w.acting.world.view;
+      for (let r = L.r + 4; r > 0; r -= 0.25) { const x = L.x + r, z = L.z; if (v.waterHere({ x, z, level: 0, house: null }) === 'open') return { x, z }; }
+      return null;
+    })()`)) as { x: number; z: number } | null;
+    expect(shore).not.toBeNull();
+    await w(`(w.placeHeroAt(${shore!.x}, ${shore!.z}), 0)`);
+    expect(await w(`w.acting.offersFor(null, ${hero}).map((o) => o.id)`)).toContain('verb:fill-here');
+    const f = (await w(`w.acting.act('verb:fill-here', null, ${hero})`)) as { done: boolean };
+    expect(f.done).toBe(true);
+    expect(await water()).toBe('open');
+    // The Pack sheet says what is in it, and offers a drink.
+    await page.click('#pack-open');
+    await page.locator(`#pack .item[data-id="${skin}"]`).first().click();
+    expect(await page.textContent('#pack .what')).toContain('Holds lake water');
+    await page.getByRole('button', { name: 'Drink', exact: true }).click();
+    await page.waitForTimeout(300);
+    expect(await page.textContent('#notice')).toMatch(/lake|bad/);
+    await page.screenshot({ path: `${OUT}water-skin.png` });
+    await page.click('#pack .close');
+    // Boiled on the inn's hearth, with the kettle in the wilderness gear: clean.
+    const hearth = (await w(`(() => { const hs = w.standingOf('inn'); return w.acting.targetOf(hs.furniture.find((g) => g.userData.thing && g.userData.thing.kind === 'hearth')); })()`)) as { id: string; kind: string; x: number; z: number };
+    await w(`(w.states.set(${JSON.stringify(hearth.id)}, 'hearth', 'lit', true), 0)`);
+    const b = (await w(`w.acting.act('verb:boil', ${JSON.stringify(hearth)}, ${hero})`)) as { done: boolean; reason?: string };
+    expect(b).toMatchObject({ done: true });
+    expect(await water()).toBe('clean');
+    expect(errors).toEqual([]);
+  }, 120_000);
 });

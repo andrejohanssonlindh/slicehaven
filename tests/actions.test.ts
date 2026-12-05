@@ -185,4 +185,27 @@ describe('the action frame', () => {
     const own = perform('verb:read', plain, plain, { ...doer, scripts: ['jargisk'] }, { ...w, leadOf: () => 'statue-north' }, ACTIONS);
     expect(own.events).toContainEqual({ kind: 'lead', lead: 'statue-north', say: true });
   });
+
+  it('water (B14): drink at a well; fill a skin only with one on you; on a shore drink what is there; boil it on a lit fire with a pan', () => {
+    const well: ActTarget = { id: 'well@0,0', kind: 'well', x: 0, z: 0, level: 0, house: null };
+    const w = world();
+    expect(perform('verb:drink', well, well, doer, w, ACTIONS).events).toContainEqual({ kind: 'drink', water: 'clean' });
+    expect(perform('verb:fill', well, well, doer, w, ACTIONS).reason).toContain('nothing to carry water in');
+    const carrying = (kinds: string[]): ActWorld => ({ ...w, carriedKinds: () => kinds });
+    expect(perform('verb:fill', well, well, doer, carrying(['waterskin']), ACTIONS).events).toContainEqual({ kind: 'fill', water: 'clean' });
+    // Where you stand: only offered by water, and the water is what is there.
+    const here = (v: Partial<ActWorld['view']>): string[] => offers(null, out, doer, world(v), ACTIONS).map((o) => o.id);
+    expect(here({})).not.toContain('verb:drink-here');
+    expect(here({ waterHere: () => 'open' })).toContain('verb:drink-here');
+    expect(perform('verb:fill-here', null, out, doer, { ...carrying(['waterskin']), view: { ...w.view, waterHere: () => 'foul' } }, ACTIONS).events).toContainEqual({ kind: 'fill', water: 'foul' });
+    // A skin's water is its state.
+    const skin: ActTarget = { id: 'hero:kit:waterskin', kind: 'waterskin', x: 0, z: 0, level: 0, house: null };
+    w.states.set(skin.id, 'waterskin', 'water', 'open');
+    expect(perform('verb:drink-from', skin, skin, doer, w, ACTIONS).events).toContainEqual({ kind: 'drink', water: 'open' });
+    // Boiling: a lit fire, a skin and something to boil in.
+    expect(perform('verb:boil', hearth, hearth, doer, carrying(['waterskin']), ACTIONS).reason).toContain('nothing to boil it in');
+    const b = perform('verb:boil', hearth, hearth, doer, carrying(['waterskin', 'wilderness-gear']), ACTIONS);
+    expect(b.events).toContainEqual({ kind: 'boil' });
+    expect(b.events).toContainEqual({ kind: 'time', minutes: 20 });
+  });
 });

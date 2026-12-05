@@ -6,7 +6,7 @@
 - **Cells.** A cell is about a fist (10 cm). A **grid** is a rectangle of cells.
 - **Your grids:** two **pockets** (2 × 2 each, pocket-sized things only), and the **pack** on your back (the backpack: 5 wide × 6 tall). The pack has **a side on the left and one on the right**, and each takes one **add-on**.
 - **Add-ons are items.** A side pouch lies folded in the pack (2 × 2). *Fit it on a side* and it becomes a 2 × 4 grid beside the pack. You can only take it off when it's empty, and it then goes back into the pack.
-- **Shapes.** Every item has a shape: a rectangle (a loaf 2 × 1, a waterskin 2 × 3) or an odd shape drawn in rows (the pan: its head 2 × 2 and a handle along one side). If a kind doesn't give a shape, its size does: pocket 1 × 1, bag 2 × 2. Things carried in the hands (a stool), strapped (weapons) or too heavy never go in a grid.
+- **Shapes.** Every item has a shape: a rectangle (a loaf 2 × 1, a waterskin 2 × 2) or an odd shape drawn in rows (the pan: its head 2 × 2 and a handle along one side). If a kind doesn't give a shape, its size does: pocket 1 × 1, bag 2 × 2. Things carried in the hands (a stool), strapped (weapons) or too heavy never go in a grid.
 - **Weight.** Everything on you counts against what you can carry: what you hold, your weapons, the pack and everything in it. The sheet says "You carry 6.2 kg of 13 kg".
 
 ## What you start with (built 2026-11-10)

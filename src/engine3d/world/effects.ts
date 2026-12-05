@@ -5,7 +5,9 @@ import type { Wrong } from '../../core/world3d/standing';
 import { PERSON_KINDS } from '../../content/people';
 import { temperOf } from '../../content/people/temper';
 import { type Burnable, type FireSource, type PersonFireRound, burnRound, personFireRound, weatherWet } from '../../core/world3d/effects';
-import { type Injuries, unhurt } from '../../core/damage';
+import { type Injuries, infect, infectionDay, unhurt } from '../../core/damage';
+import { type WaterKind, drinkWater } from '../../core/world3d/water';
+import { WATER } from '../../content/effects/water';
 import { WOUND_TABLES } from '../../content/wounds';
 import { t } from '../../i18n';
 import { Rng } from '../../core/rng';
@@ -135,6 +137,7 @@ export class Effects {
     // A flame whose thing is no longer standing (streamed out, picked up) goes too.
     for (const id of [...this.flames.keys()]) if (!groups.has(id) && !this.people.has(id)) this.show(id, 0, null);
     this.weatherRound(warm);
+    this.sicknessRound();
     const ablaze = things.filter((t) => Number(states.get(t.id, t.kind, 'burning')) > 0);
     this.noticeFires(ablaze);
     // People in fire, or alight (a fight runs its own rounds).
@@ -247,6 +250,41 @@ export class Effects {
       }
       if (s > 0) this.soaked.set(id, s);
       else this.soaked.delete(id);
+    }
+  }
+
+  /**
+   * Someone drinks water of a kind (plan B14): a Vitality roll if it can sicken, and failed, an infection (merged with
+   * one they have). What the roll gave, for the hero's lines.
+   */
+  drink(id: string, water: WaterKind): { infection: boolean } {
+    const w = this.w;
+    const r = drinkWater(water, w.acting.doerOf(id).dice('attr:Livskraft'), WATER, this.rng);
+    if (r.infection) {
+      w.fights.setInjuries(id, infect(w.fights.injuriesOf(id) ?? unhurt(), r.infection.level, r.infection.diff));
+      this.sickDay.set(id, w.worldHours + 24);
+    }
+    return { infection: !!r.infection };
+  }
+
+  /** When each sick person's next day with the infection ends, in world hours (not saved: a reload starts the day again). */
+  private readonly sickDay = new Map<string, number>();
+
+  /** A round of sickness: a day gone with an infection, a death roll against it (the rules); two advantages heal it. */
+  private sicknessRound(): void {
+    const w = this.w, now = w.worldHours;
+    for (const [id, inj] of Object.entries(w.hurt)) {
+      if (!inj.infection || inj.dead) { this.sickDay.delete(id); continue; }
+      const due = this.sickDay.get(id);
+      if (due === undefined) { this.sickDay.set(id, now + 24); continue; }
+      if (now < due) continue;
+      this.sickDay.set(id, due + 24);
+      const r = infectionDay(inj, w.acting.doerOf(id).dice('attr:Livskraft'), this.rng);
+      w.fights.setInjuries(id, r.injuries);
+      if (id === 'hero') {
+        if (r.notes.includes('infection healed')) w.onNote?.(t('fx.healed', 'The sickness has passed.'));
+        if (r.notes.includes('died of the infection')) w.onNote?.(t('fx.sickdead', 'The sickness takes you.'));
+      }
     }
   }
 

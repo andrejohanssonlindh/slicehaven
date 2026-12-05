@@ -447,7 +447,7 @@ const doer = heroDoer(hero);
 const journal = makeJournal(() => world);
 const sheet = makeSheet(() => world, notify, save, doer, journal.added, () => packSheet.open());
 /** The hero's pockets and pack (plan B6, the "Pack" button). */
-const packSheet = makePackSheet(() => world, () => carryCapacity(doer.dice('attr:Kroppsbyggnad'), doer.dice(HAUL_SKILL), doer.load ?? 0), notify, save, (t) => sheet.act('verb:read', t));
+const packSheet = makePackSheet(() => world, () => carryCapacity(doer.dice('attr:Kroppsbyggnad'), doer.dice(HAUL_SKILL), doer.load ?? 0), notify, save, (offer, t) => sheet.act(offer, t));
 /** Talking to someone tapped (plan B3d). */
 /** A fight with someone tapped (plan B8a): it takes over from the talk, and the world waits while it lasts. */
 /** The hero's condition: fatigue and where it came from, dice off rolls, wounds (the "You" button). */
@@ -716,6 +716,8 @@ setTimeout(() => {
   const size = Number(params.get('world')) || map.ground.size;
   world = new SpikeWorld({ shells: Math.min(2, tier.shells), lights: Math.min(3, tier.lights), shadowMap: tier.shadowMap }, TIERS.high.grass, { ...map, ground: { ...map.ground, size } }, heroPerson(hero));
   world.grass.setCount(tier.grass);
+  // What the world rolls for the hero (in a fire, drinking bad water): their own sheet.
+  world.acting.heroDoer = doer;
   // Perception (B5): the hero sees with their own Alertness (and a tirak's darkvision); sight is rolled against 8,
   // shown on easy (the dice, and how sharp it is), rolled unseen otherwise.
   const units = (id: string): number => { const d = diceOf(hero, id); return d.n * 4 + d.mod; };

@@ -46,6 +46,10 @@ export class Sky {
   private wet = 0;
   /** How full the hollows are with rain, 0..1 (`WORLD.uPool`). */
   private pool = 0;
+  /** How full the hollows are with rain now, 0..1 (puddles to drink from, plan B14). */
+  get pools(): number {
+    return this.pool;
+  }
   /** Mist asked for, 0..1 (0 leaves it to the weather), and the eased value in use. */
   private mist = 0;
   private mistNow = 0;

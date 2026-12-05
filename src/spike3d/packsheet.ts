@@ -2,6 +2,8 @@ import { THINGS } from '../content/things';
 import { type ActTarget, thingName } from '../core/world3d/actions';
 import { kgText } from '../core/world3d/carry';
 import { silverText } from '../core/world3d/trade';
+import { isWater } from '../core/world3d/water';
+import { WATER } from '../content/effects/water';
 import { type Grid, type PackItem, type PackSpot, type Side, BOX, PACK, SIDE, SIDES, coverOf, extent, inBox, turned } from '../core/world3d/inventory';
 import type { SpikeWorld } from '../engine3d/world';
 import { t } from '../i18n';
@@ -28,10 +30,10 @@ function hueOf(kind: string): number {
 const nameOf = (kind: string): string => (THINGS.has(kind) ? t(`thing.${kind}.name`, thingName(THINGS.get(kind))) : kind);
 
 /**
- * `read`: read something written on you (plan B11), through the action sheet (the frame's *Read the …*, its lines and
- * the lead it gives).
+ * `act`: do an offer on something you carry, through the action sheet (its lines): read a letter (plan B11), drink from
+ * a waterskin (B14).
  */
-export function makePackSheet(world: () => SpikeWorld, capacity: () => number, notify: (s: string) => void, save: () => void, read: (t: ActTarget) => void = () => {}): PackSheet {
+export function makePackSheet(world: () => SpikeWorld, capacity: () => number, notify: (s: string) => void, save: () => void, act: (offer: string, t: ActTarget) => void = () => {}): PackSheet {
   const el = document.getElementById('pack')!, body = el.querySelector<HTMLElement>('.body')!;
   const openBtn = document.getElementById('pack-open')!;
   let picked: string | null = null;
@@ -53,14 +55,17 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
     render();
   };
 
-  /** A *Read* button for something written (a letter on you, or in the open chest): read where the hero stands. */
-  function readButton(id: string, kind: string): HTMLButtonElement | null {
-    if (!THINGS.get(kind).writing) return null;
-    return button(t('pack.read', 'Read'), () => {
+  /** What can be done with a thing where it lies on you: *Read* something written, *Drink* from a waterskin. */
+  function useButtons(id: string, kind: string): HTMLButtonElement[] {
+    const k = THINGS.get(kind), out: HTMLButtonElement[] = [];
+    const use = (label: string, offer: string): HTMLButtonElement => button(label, () => {
       const h = world().hero;
-      read({ id, kind, x: h.x, z: h.z, level: h.level, house: h.house });
+      act(offer, { id, kind, x: h.x, z: h.z, level: h.level, house: h.house });
       render();
     });
+    if (k.writing) out.push(use(t('pack.read', 'Read'), 'verb:read'));
+    if (k.liquid) out.push(use(t('pack.drink', 'Drink'), 'verb:drink-from'));
+    return out;
   }
 
   /** The cell size that lets the pack and both sides fit the sheet's width. */
@@ -198,8 +203,7 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
       s.textContent = t('pack.inhand', 'In hand: {name}', { name: nameOf(held.kind) });
       row.appendChild(s);
       if (pack.spotFor(held.kind, heldId)) row.appendChild(button(t('pack.putin', 'Put in pack'), () => changed(pack.stashHeld(heldId))));
-      const rd = readButton(heldId, held.kind);
-      if (rd) row.appendChild(rd);
+      for (const b of useButtons(heldId, held.kind)) row.appendChild(b);
       body.appendChild(row);
     }
 
@@ -253,7 +257,10 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
       const what = document.createElement('p');
       what.className = 'what';
       const worth = def.purse ? t('pack.holds', 'holds {s}', { s: silverText(l.coins ?? 0) }) : t('pack.worth', 'worth {s}', { s: silverText(def.value ?? 0) });
-      what.textContent = `${nameOf(l.kind)}, ${kgText(def.weight ?? 0)}, ${worth}. ${t('pack.tapcell', 'Tap a cell to move it.')}`;
+      // (A waterskin says what is in it, plan B14.)
+      const water = def.liquid ? w.states.get(picked, l.kind, 'water') : null;
+      const holds = isWater(water) ? ` ${t('pack.water', 'Holds {w}.', { w: WATER[water].name })}` : '';
+      what.textContent = `${nameOf(l.kind)}, ${kgText(def.weight ?? 0)}, ${worth}.${holds} ${t('pack.tapcell', 'Tap a cell to move it.')}`;
       bar.appendChild(what);
       const id = picked;
       // Out of the open chest, or into it.
@@ -267,8 +274,7 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
         if (ok) picked = null;
         changed(ok, t('pack.boxfull', 'There is no room for it in there.'));
       }));
-      const rd = readButton(id, l.kind);
-      if (rd) bar.appendChild(rd);
+      for (const b of useButtons(id, l.kind)) bar.appendChild(b);
       bar.appendChild(button(t('pack.turn', 'Turn'), () => changed(pack.turn(id), t('pack.noturn', 'No room to turn it here.'))));
       bar.appendChild(button(t('pack.takeout', 'Take out'), () => {
         const ok = pack.takeOut(id);

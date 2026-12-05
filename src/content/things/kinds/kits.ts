@@ -48,11 +48,14 @@ const HELPS: Record<string, string[]> = {
   'wilderness-gear': ['makefire'],
 };
 
+/** Bundles with a kettle or a pot, to boil water in (plan B14). */
+const BOILS = ['wilderness-gear'];
+
 export default [
   { id: 'gear-bundle', is: 'tool', abstract: true, size: 'bag', spot: 8 },
   ...Object.entries(ROWS).map(([id, r]): ThingDef => {
     const model = bundle(...r.size, r.colour);
     const helps = HELPS[id];
-    return { id, is: 'gear-bundle', name: r.name, look: r.look, package: r.pkg, shape: r.shape, weight: r.kg, value: r.value, ...(helps ? { helps: { with: helps, bonus: TOOL_BONUS } } : {}), model, draw: () => model.draw(0) };
+    return { id, is: 'gear-bundle', name: r.name, look: r.look, package: r.pkg, shape: r.shape, weight: r.kg, value: r.value, ...(helps ? { helps: { with: helps, bonus: TOOL_BONUS } } : {}), ...(BOILS.includes(id) ? { boils: true as const } : {}), model, draw: () => model.draw(0) };
   }),
 ] satisfies ThingDef[];

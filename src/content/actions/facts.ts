@@ -7,6 +7,14 @@ import { HEAVE_HARD, weighing } from './weighing';
  */
 export const FACTS: FactDef[] = [
   {
+    // Water within reach (plan B14): the shore of a lake or a stream, or a puddle after rain.
+    id: 'byWater',
+    about: 'Open water or a puddle within reach.',
+    holds: (at, view) => !!view.waterHere?.(at),
+    whenTrue: 'Not by water.',
+    whenFalse: 'There is no water here.',
+  },
+  {
     id: 'indoors',
     about: 'Inside a house.',
     holds: (at) => at.house !== null,

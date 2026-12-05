@@ -7,6 +7,7 @@ import { type HookDef, type Library, hooksFor, instantiate } from '../skillweb';
 import type { StateValue, ThingStates } from './state';
 import type { Thing, ThingDef, Things } from './things';
 import type { LeadStudy } from './leads';
+import { type WaterKind, isWater } from './water';
 import type { CultureDef, Welcome, Wrong } from './standing';
 import type { Wealth } from './carry';
 import { helped, toolHelp } from './tools';
@@ -69,6 +70,8 @@ export interface WorldView {
   housesNear(x: number, z: number, r: number): number;
   /** How many of the map's people see the hero now (stealing under their eyes is harder; plan B3b). */
   watchers?: number;
+  /** Water within reach of a spot (plan B14): open water (a lake, a stream), a puddle after rain, or none. */
+  waterHere?(at: Spot): WaterKind | null;
 }
 
 /** Everything an action may read and change. */
@@ -182,6 +185,11 @@ export type Outcome =
   /** The doer reads the thing (its `writing`, plan B11): what it says, and the lead it gives. */
   | { read: true }
   /**
+   * Water (plan B14): drink it, fill the doer's skins with it, or boil what is in them. The water is the thing's (a
+   * well's `water`, a skin's state), or with no thing what is within reach of the spot (the view's `waterHere`).
+   */
+  | { water: 'drink' | 'fill' | 'boil' }
+  /**
    * The doer picks the thing up and holds it: openly, or out of sight (slipped away unseen; into the pack when it fits
    * there, plan B6). Or straight into their pockets or pack (`pack`, plan B6).
    */
@@ -264,6 +272,10 @@ export type ActEvent =
   /** A lead given; `say`: the world says what the lead knows (a read thing with no words of its own). */
   | { kind: 'lead'; lead: string; say?: true }
   | { kind: 'learn'; lead: string; truth: boolean }
+  /** Water drunk, of this kind (the world rolls the sickness), skins filled with it, or boiled clean (plan B14). */
+  | { kind: 'drink'; water: WaterKind }
+  | { kind: 'fill'; water: WaterKind }
+  | { kind: 'boil' }
   /** The doer picked up the thing (held openly, or out of sight); they put down what they held, here. */
   | { kind: 'carry'; target: ActTarget; hidden: boolean; pack?: true }
   /** The doer put what they held into their pockets or pack (plan B6). */
@@ -417,6 +429,13 @@ function apply(outs: readonly Outcome[], target: ActTarget | null, at: Spot, nam
       if (wr.text) events.push({ kind: 'say', line: { text: wr.text } });
       const lead = world.leadOf?.(target) ?? wr.lead;
       if (lead) events.push({ kind: 'lead', lead, ...(wr.text ? {} : { say: true as const }) });
+    } else if ('water' in o) {
+      if (o.water === 'boil') events.push({ kind: 'boil' });
+      else {
+        const k = target ? waterOf(target, world) : world.view.waterHere?.(at) ?? null;
+        if (!k) throw new Error('there is no water here');
+        events.push({ kind: o.water, water: k });
+      }
     } else if ('carry' in o) {
       if (!target) throw new Error('carrying needs a thing to pick up');
       events.push({ kind: 'carry', target, hidden: o.carry !== 'open', ...(o.carry === 'pack' ? { pack: true as const } : {}) });
@@ -427,6 +446,17 @@ function apply(outs: readonly Outcome[], target: ActTarget | null, at: Spot, nam
       events.push({ kind: 'choose', what: o.choose, target });
     } else if ('stow' in o) events.push({ kind: 'stow' });
   }
+}
+
+/** The water a thing gives (plan B14): a source's own (a well), or what a skin holds; null if none. */
+export function waterOf(t: ActTarget, world: Pick<ActWorld, 'things' | 'states'>): WaterKind | null {
+  const k = world.things.get(t.kind);
+  if (k.water) return k.water;
+  if (k.liquid) {
+    const v = world.states.get(t.id, t.kind, 'water');
+    return isWater(v) ? v : null;
+  }
+  return null;
 }
 
 /** What a line calls the thing: the one acted on, or (on the spot where the doer stands) what they hold. */

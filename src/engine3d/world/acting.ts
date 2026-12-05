@@ -8,6 +8,10 @@ import type { Acts } from '../../core/world3d/behave';
 import { studied } from '../../core/world3d/leads';
 import { type RolledSheet, sheetDice } from '../../core/npcsheet';
 import { hasLeave } from '../../core/world3d/standing';
+import { HOLLOW_DEPTH, hollowAt, lakeDist } from '../../core/world3d/terrain';
+import { type WaterKind, isWater } from '../../core/world3d/water';
+import { onHero } from '../../core/world3d/carry';
+import { PUDDLE_FULL, WATER, WATER_REACH } from '../../content/effects/water';
 import type { Tagged } from './types';
 import type { SpikeWorld } from './index';
 
@@ -158,6 +162,12 @@ export class Acting {
         rain: weather.rain, hour: weather.hour ?? 12,
         watchers: w.cast.filter((c) => c.mind.senses.sees.includes('hero')).length,
         housesNear: (x, z, r) => idx.liteNear(x - r, z - r, x + r, z + r).filter((e) => Math.hypot(e.built.place.x - x, e.built.place.z - z) <= r).length,
+        // Open water by the shore, or a puddle in a hollow after rain (plan B14); none indoors.
+        waterHere: (at) => {
+          if (at.house) return null;
+          if (lakeDist(w.ground, at.x, at.z) < WATER_REACH) return 'open';
+          return w.sky.pools > PUDDLE_FULL && hollowAt(w.ground, at.x, at.z) > HOLLOW_DEPTH * 0.5 ? 'foul' : null;
+        },
       },
     };
   }
@@ -188,6 +198,9 @@ export class Acting {
       else if (e.kind === 'putdown' && hero) w.carrying.putDown();
       else if (e.kind === 'stow' && hero) w.gear.stowHeld();
       else if (e.kind === 'noise') w.senses.makeNoise({ ...e.at, loud: e.loud, kind: e.sound, by: doer.id });
+      // Water (plan B14): skins filled or boiled; a drink that may sicken (lines for the hero, after the loop).
+      else if (e.kind === 'fill' && hero) this.skins(() => e.water);
+      else if (e.kind === 'boil' && hero) this.skins((v) => (v ? 'clean' : v));
     }
     // A wrong by the hero is answered by whoever saw it (B3c); what the map's people do wrong waits for them to be watched too.
     if (hero && r.wrongs?.length) {
@@ -197,6 +210,13 @@ export class Acting {
       // A fire set: whoever finds it later with the hero beside it may blame them (B7).
       const lit = target && r.events.some((e) => e.kind === 'state' && e.key === 'burning' && Number(e.value) > 0);
       if (lit) w.effects.firedBy(target, r.wrongs, seen.map((s) => s.id));
+    }
+    for (const e of [...r.events]) {
+      if (e.kind === 'fill' && hero) r.events.push({ kind: 'say', line: { text: `You fill your waterskin with ${WATER[e.water].name}.` } });
+      if (e.kind !== 'drink') continue;
+      // (The roll is hidden: you find out by how it sits.)
+      const got = w.effects.drink(doer.id, e.water);
+      if (hero) r.events.push({ kind: 'say', line: got.infection ? { text: 'It tastes of mud. Before long your belly cramps: the water was bad.', tone: 'bad' } : { text: e.water === 'clean' ? 'The water is cold and clean.' : 'You drink. It tastes of the lake, but it sits well enough.' } });
     }
     // A lead given is the hero's (someone else learning something waits for what people know).
     if (hero) {
@@ -227,12 +247,27 @@ export class Acting {
   }
 
   /** Someone's own character sheet (plan B4), their gear in it; null for no one of that name. */
+  /** Change the water in every skin the hero carries (a fill, a boil): `to` gets what is in it and gives what will be. */
+  private skins(to: (v: WaterKind | null) => WaterKind | null): void {
+    const w = this.w;
+    for (const [id, l] of Object.entries(w.carry.loose)) {
+      if (!onHero(l) || !THINGS.has(l.kind) || !THINGS.get(l.kind).liquid) continue;
+      const v = w.states.get(id, l.kind, 'water');
+      const next = to(isWater(v) ? v : null);
+      if (next) w.states.set(id, l.kind, 'water', next);
+    }
+  }
+
+  /** The hero as the page knows them (their sheet from the creator, or the shepherd's): what the world rolls for them. */
+  heroDoer: Doer | null = null;
+
   sheetOf(id: string): RolledSheet | null {
     return this.w.cast.find((c) => c.who.id === id)?.who.sheet ?? null;
   }
 
   /** Someone in the map as a doer: they roll what their sheet says (nothing, for someone with no sheet). */
   doerOf(id: string): Doer {
+    if (id === 'hero' && this.heroDoer) return this.heroDoer;
     const sheet = this.sheetOf(id);
     return { id, dice: (skill) => (sheet ? sheetDice(sheet, skill) : { n: 0, mod: 0 }), load: sheet?.load ?? 0 };
   }
