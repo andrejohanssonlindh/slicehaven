@@ -28,6 +28,8 @@ export interface Hero {
   packages?: string[];
   /** The scripts they read and write (the creator's written languages, `Jargisk skrift`); none, they can't read (plan B11). */
   scripts?: string[];
+  /** Their special rules from the creator, as its text (plan B15; those the game reads: `content/chargen/specialrules.ts`). */
+  rules?: string[];
 }
 
 export const NO_DICE: Dice = { n: 0, mod: 0 };

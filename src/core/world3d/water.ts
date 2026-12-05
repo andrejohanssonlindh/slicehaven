@@ -1,6 +1,7 @@
 import type { Dice } from '../chargen/tables';
 import { type Roll, rollTest } from '../dice';
 import type { Rng } from '../rng';
+import type { BodyDice } from '../damage';
 
 /**
  * Water by where it came from (plan B14): a well's is clean, a lake's or a stream's (open water) wants boiling first, a
@@ -26,6 +27,8 @@ export const isWater = (v: unknown): v is WaterKind => typeof v === 'string' && 
 export function drinkWater(kind: WaterKind, vitality: Dice, defs: Record<WaterKind, WaterDef>, rng: Rng): { roll: Roll | null; infection: { level: number; diff: number } | null } {
   const s = defs[kind].sickens;
   if (!s) return { roll: null, infection: null };
-  const roll = rollTest(vitality, s.resist, rng, 'Vitality');
+  // (A special rule's dice against sickness count here: "+2D6 on all rolls to resist infections and disease", B15.)
+  const extra = (vitality as BodyDice).extra?.infection ?? 0;
+  const roll = rollTest(extra && vitality.n > 0 ? { n: Math.max(1, vitality.n + extra), mod: vitality.mod } : vitality, s.resist, rng, 'Vitality');
   return { roll, infection: roll.success ? null : { ...s.infection } };
 }

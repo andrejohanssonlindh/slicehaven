@@ -5,7 +5,7 @@ import type { Wrong } from '../../core/world3d/standing';
 import { PERSON_KINDS } from '../../content/people';
 import { temperOf } from '../../content/people/temper';
 import { type Burnable, type FireSource, type PersonFireRound, burnRound, personFireRound, weatherWet } from '../../core/world3d/effects';
-import { type Injuries, infect, infectionDay, unhurt } from '../../core/damage';
+import { type BodyDice, type Injuries, infect, infectionDay, unhurt } from '../../core/damage';
 import { type WaterKind, drinkWater } from '../../core/world3d/water';
 import { WATER } from '../../content/effects/water';
 import { WOUND_TABLES } from '../../content/wounds';
@@ -259,12 +259,18 @@ export class Effects {
    */
   drink(id: string, water: WaterKind): { infection: boolean } {
     const w = this.w;
-    const r = drinkWater(water, w.acting.doerOf(id).dice('attr:Livskraft'), WATER, this.rng);
+    const r = drinkWater(water, this.vitalityOf(id), WATER, this.rng);
     if (r.infection) {
       w.fights.setInjuries(id, infect(w.fights.injuriesOf(id) ?? unhurt(), r.infection.level, r.infection.diff));
       this.sickDay.set(id, w.worldHours + 24);
     }
     return { infection: !!r.infection };
+  }
+
+  /** Someone's Vitality, with what their special rules add to the body's rolls (plan B15). */
+  private vitalityOf(id: string): BodyDice {
+    const d = this.w.acting.doerOf(id);
+    return { ...d.dice('attr:Livskraft'), ...(d.body ? { extra: d.body } : {}) };
   }
 
   /** When each sick person's next day with the infection ends, in world hours (not saved: a reload starts the day again). */
@@ -279,7 +285,7 @@ export class Effects {
       if (due === undefined) { this.sickDay.set(id, now + 24); continue; }
       if (now < due) continue;
       this.sickDay.set(id, due + 24);
-      const r = infectionDay(inj, w.acting.doerOf(id).dice('attr:Livskraft'), this.rng);
+      const r = infectionDay(inj, this.vitalityOf(id), this.rng);
       w.fights.setInjuries(id, r.injuries);
       if (id === 'hero') {
         if (r.notes.includes('infection healed')) w.onNote?.(t('fx.healed', 'The sickness has passed.'));
@@ -308,7 +314,7 @@ export class Effects {
       const held = w.acting.world.holding?.(id);
       const water = held && THINGS.has(held) ? THINGS.get(held).douses ?? 0 : 0;
       const r = personFireRound({
-        x: a.x, z: a.z, house: a.house, level: a.level, injuries: before ?? unhurt(), vitality: doer.dice('attr:Livskraft'),
+        x: a.x, z: a.z, house: a.house, level: a.level, injuries: before ?? unhurt(), vitality: this.vitalityOf(id),
         speed: doer.dice('attr:Förflyttning'), wet: this.wetOf(id), water, exposed: this.exposed.get(id) ?? 0,
       }, fires, WOUND_TABLES, this.rng);
       if (r.exposed) this.exposed.set(id, r.exposed);

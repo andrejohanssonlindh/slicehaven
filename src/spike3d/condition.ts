@@ -11,6 +11,8 @@ import { DIFFICULTY_RULES, REST_SPEED } from '../core/difficulty';
 import type { Hero } from '../core/hero';
 import type { SpikeWorld } from '../engine3d/world';
 import { t } from '../i18n';
+import { readRules } from '../core/specialrules';
+import { SPECIAL_RULES } from '../content/chargen/specialrules';
 import { loadSettings } from '../ui/settings';
 import { rollTest } from '../core/dice';
 import { sheetDice } from '../core/npcsheet';
@@ -273,6 +275,28 @@ export function makeCondition(world: () => SpikeWorld, hero: Hero): ConditionShe
         : wet >= 2 ? t('cond.wet2', 'Soaked through: −2D6 against fire.')
           : t('cond.wet1', 'Wet clothes: −1D6 against fire.');
       body.append(p);
+    }
+    // Your special rules from the creator (plan B15): those the game reads marked, the rest only noted.
+    const mine = own ? readRules(hero.rules ?? [], SPECIAL_RULES) : { read: [], shown: [] };
+    if (mine.read.length || mine.shown.length) {
+      const h = document.createElement('p');
+      h.className = 'small';
+      h.textContent = t('cond.rules', 'Your special rules:');
+      body.append(h);
+      const ul = document.createElement('ul');
+      ul.className = 'rules';
+      for (const r of mine.read) {
+        const li = document.createElement('li');
+        li.textContent = `${r} ${t('cond.ruleread', '(the game uses this)')}`;
+        ul.append(li);
+      }
+      for (const r of mine.shown) {
+        const li = document.createElement('li');
+        li.className = 'shown';
+        li.textContent = `${r} ${t('cond.ruleshown', '(not used by the game yet)')}`;
+        ul.append(li);
+      }
+      body.append(ul);
     }
     el.hidden = false;
   }

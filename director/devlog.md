@@ -2,6 +2,14 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-05 — The creator's special rules, read by the game (B15, foundation)
+
+- A rule the game can read now gets a shape in data, keyed by the creator's own text, so nothing in the creator changes. A test checks every key is a rule the creator really gives.
+- The first rules read are dice on the body's rolls that the world already makes outside a fight: death and shock rolls in a fire, an infection's daily roll, and resisting bad water. That's seven rules, such as *+1D6 on all shock rolls* and *+2D6 on all rolls to resist infections and disease*. Fear and break-risk rules have their shape but no roll to use them yet.
+- The **You** sheet lists your special rules and marks which ones the game uses.
+- **Try it:** a character from the creator with one of these rules (a life event that gives one), then **You**.
+- Also: a flaky fire browser test now reads the douse's result in the same step. A neighbouring fire could set the stool alight again between the two reads.
+
 ## 2026-12-05 — Farmsteads (C1)
 
 - A new map rule, **farmstead**: a farmhouse at the back of a trodden yard, with a barn and a shed facing in from the sides and the open side toward the road. A well goes in the yard if the map asks for one. It's one line in a map, with no coordinates but its middle.

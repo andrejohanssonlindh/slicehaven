@@ -13,6 +13,8 @@ import { type ActResult, type ActTarget, type Doer, thingName } from '../core/wo
 import { HAUL_SKILL, carryCapacity, kgText } from '../core/world3d/carry';
 import type { SpikeWorld } from '../engine3d/world';
 import { t } from '../i18n';
+import { bodyBonus } from '../core/specialrules';
+import { SPECIAL_RULES } from '../content/chargen/specialrules';
 import { showRolls } from '../ui/dice';
 import { loadSettings } from '../ui/settings';
 
@@ -79,6 +81,7 @@ export function whoseText(w: ReturnType<SpikeWorld['owners']['whoseAt']>, names:
 export const heroDoer = (hero: Hero): Doer => ({
   id: 'hero', dice: (s) => diceOf(hero, s), load: hero.load ?? 0,
   get scripts() { return hero.scripts ?? []; },
+  get body() { return bodyBonus(hero.rules ?? [], SPECIAL_RULES); },
 });
 
 export function makeSheet(world: () => SpikeWorld, notify: (text: string) => void, save: () => void, doer: Doer, onLead: () => void = () => {}, onBox: () => void = () => {}): Sheet {

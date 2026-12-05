@@ -7,6 +7,7 @@ import { type HookDef, type Library, hooksFor, instantiate } from '../skillweb';
 import type { StateValue, ThingStates } from './state';
 import type { Thing, ThingDef, Things } from './things';
 import type { LeadStudy } from './leads';
+import type { BodyBonus } from '../specialrules';
 import { type WaterKind, isWater } from './water';
 import type { CultureDef, Welcome, Wrong } from './standing';
 import type { Wealth } from './carry';
@@ -58,6 +59,8 @@ export interface Doer {
   load?: number;
   /** The scripts they read and write (the creator's written languages, `Jargisk skrift`); none, they can't read. */
   scripts?: readonly string[];
+  /** Dice their special rules add to the body's rolls (plan B15: death, shock, infection…); none, nothing. */
+  body?: BodyBonus;
 }
 
 /** What the world looks like to the rules, for the facts gates and harder rolls ask (`content/actions/facts.ts`). */

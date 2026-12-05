@@ -44,11 +44,10 @@ describe('spike3d effects', () => {
     expect(await w("w.fights.injuriesOf('hero') !== null")).toBe(true);
     await w(`(w.placeHeroAt(${s.x + 1.5}, ${s.z + 1.5}), 0)`);
     // Put out (with a strong Speed it takes).
-    const d = (await w(`w.acting.act('verb:douse', ${t}, ${strong})`)) as { done: boolean; success?: boolean };
+    // (Read in the same step: a round between could let a neighbour that caught set it alight again.)
+    const d = (await w(`(() => { const r = w.acting.act('verb:douse', ${t}, ${strong}); return { ...r, lit: w.effects.burning(${JSON.stringify(stool!.id)}) }; })()`)) as { done: boolean; success?: boolean; lit: boolean };
     expect(d.done).toBe(true);
-    if (d.success) {
-      expect(await w(`w.effects.burning(${JSON.stringify(stool!.id)})`)).toBe(false);
-    }
+    if (d.success) expect(d.lit).toBe(false);
     expect(errors).toEqual([]);
   });
 
@@ -219,6 +218,20 @@ describe('spike3d effects', () => {
       { who, x: near.x, z: near.z }, { timeout: 20_000 },
     );
     await page.screenshot({ path: `${OUT}fire-flee.png` });
+    expect(errors).toEqual([]);
+  });
+
+  it("your special rules from the creator on the You sheet (B15): those the game uses marked; and the world rolls them", async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
+    await page.evaluate(`window.spike.hero.rules = ['+1D6 on all shock rolls.', 'Daggers do +1D6 damage in your hands.']`);
+    await page.click('#condition-open');
+    const txt = await page.textContent('#condition .rules');
+    expect(txt).toContain('+1D6 on all shock rolls. (the game uses this)');
+    expect(txt).toContain('Daggers do +1D6 damage in your hands. (not used by the game yet)');
+    await page.screenshot({ path: `${OUT}you-rules.png` });
+    // What the world rolls for the hero carries it.
+    expect(await page.evaluate('window.spike.world.acting.doerOf("hero").body')).toEqual({ shock: 1 });
     expect(errors).toEqual([]);
   });
 

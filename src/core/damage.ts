@@ -2,6 +2,7 @@ import type { Dice } from './chargen/tables';
 import { modify } from './checks';
 import { type Roll, rollDie, rollOpen, rollTable, rollTest } from './dice';
 import type { Rng } from './rng';
+import type { BodyBonus, BodyRoll } from './specialrules';
 
 /**
  * Damage and wounds (plan item B8, the first foundation of combat). Pure rules from the ruleset's damage chapter,
@@ -515,8 +516,19 @@ export function penaltyParts(i: Injuries, use: RollUse): { why: PenaltyWhy; n: n
 /** How many D6 a person's injuries take off a roll. */
 export const penaltyDice = (i: Injuries, use: RollUse): number => penaltyParts(i, use).reduce((s, p) => s + p.n, 0);
 
-/** A pool with injuries taken off (never below 1D6 for a pool that had dice). */
-export const withPenalty = (pool: Dice, i: Injuries, use: RollUse): Dice => modify(pool, -penaltyDice(i, use));
+/**
+ * A Vitality pool that may carry what someone's special rules add to the body's rolls (plan B15: "+1D6 on all shock
+ * rolls"): the death and shock rolls take theirs in `withPenalty`; an infection's and a bleed's own are added where
+ * those are rolled.
+ */
+export type BodyDice = Dice & { extra?: BodyBonus };
+
+/** A pool with injuries taken off (never below 1D6 for a pool that had dice), and a special rule's dice on a death or shock roll. */
+export const withPenalty = (pool: Dice, i: Injuries, use: RollUse, also?: BodyRoll): Dice => {
+  const x = (pool as BodyDice).extra;
+  const plus = x ? (use.kind === 'death' || use.kind === 'shock' ? x[use.kind] ?? 0 : 0) + (also ? x[also] ?? 0 : 0) : 0;
+  return modify(pool, plus - penaltyDice(i, use));
+};
 
 // ── A hit, start to end ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -630,7 +642,7 @@ export function endOfPhase(before: Injuries, vitality: Dice, rng: Rng): PhaseEnd
   }
   i.shockDue = false;
   if (i.out && i.bleed && !i.dying) {
-    const r = rollTest(withPenalty(vitality, i, { kind: 'death' }), i.bleed.diff, rng, 'Death roll');
+    const r = rollTest(withPenalty(vitality, i, { kind: 'death' }, 'bleeding'), i.bleed.diff, rng, 'Death roll');
     rolls.push(r);
     if (r.success) { i.bleed = null; notes.push('bleeding stopped'); }
     else { i.dying = true; notes.push('bled out'); }
@@ -652,7 +664,7 @@ export function endOfPhase(before: Injuries, vitality: Dice, rng: Rng): PhaseEnd
 export function infectionDay(before: Injuries, vitality: Dice, rng: Rng, inBed = false): { injuries: Injuries; roll: Roll | null; notes: string[] } {
   if (!before.infection || before.dead) return { injuries: before, roll: null, notes: [] };
   const i: Injuries = { ...before };
-  const pool = withPenalty(vitality, i, { kind: 'death' });
+  const pool = withPenalty(vitality, i, { kind: 'death' }, 'infection');
   const roll = rollTest(inBed ? { ...pool, n: pool.n + 1 } : pool, i.infection!.diff, rng, 'Death roll');
   const notes: string[] = [];
   if (!roll.success) { i.dead = true; notes.push('died of the infection'); }

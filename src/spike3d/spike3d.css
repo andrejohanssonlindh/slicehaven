@@ -244,6 +244,8 @@ body.fighting #stats { display: none; }
 #fight .card::after { content: ''; display: block; clear: both; }
 #condition .bar { height: 7px; margin-top: 4px; background: #ffffff1a; border-radius: 3px; overflow: hidden; }
 #condition .bar i { display: block; height: 100%; background: linear-gradient(90deg, #c8a040, #d0603a); }
+#condition ul.rules { margin: 2px 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.35; }
+#condition ul.rules li.shown { opacity: 0.6; }
 /* The foe's move over their head (phone): a word, or a ? when they were quicker. A tap unfolds their column. */
 #fight .intent-icon { position: absolute; transform: translate(-50%, -100%); margin-top: -6px; min-height: 30px; padding: 2px 8px; font-size: 13px; white-space: nowrap; color: #1a1010; background: #e0b050; border: 1px solid #f0d080; border-radius: 12px; }
 #fight .intent-icon.unknown { background: #2a1c1ccc; color: #e6dbb9; border-color: #e6dbb955; }
