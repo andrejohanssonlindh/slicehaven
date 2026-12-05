@@ -26,6 +26,8 @@ export interface Hero {
   silver?: number;
   /** Their equipment packages from the creator, by Swedish key (`Tjuvutrustning`): each a bundle in their pack (plan B6). */
   packages?: string[];
+  /** The scripts they read and write (the creator's written languages, `Jargisk skrift`); none, they can't read (plan B11). */
+  scripts?: string[];
 }
 
 export const NO_DICE: Dice = { n: 0, mod: 0 };

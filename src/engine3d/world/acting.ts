@@ -149,6 +149,7 @@ export class Acting {
       aHandFree: (doer) => doer === 'hero' && gear.aHandFree(),
       // (Any weapon or shield can be carried on you, a taken one too: the director, 2026-11-07.)
       holdsOwn: (doer) => doer === 'hero' && !!(w.carry.held ?? w.carry.left),
+      leadOf: (t) => w.journal.leadOf(t.id),
       leadStudy: (t) => {
         const id = w.journal.leadOf(t.id), def = id ? LEADS[id] : undefined, rec = id ? w.leads[id] : undefined;
         return id && def?.study && rec && !rec.studied ? { lead: id, study: def.study } : null;
@@ -206,6 +207,8 @@ export class Acting {
           for (const text of got?.lines ?? []) r.events.push({ kind: 'say', line: { text } });
           if (got?.next) r.events.push({ kind: 'lead', lead: got.next }, { kind: 'say', line: { text: `Lead added: ${LEADS[got.next].title}.`, tone: 'good' } });
         }
+        // (A read thing with no words of its own: what the lead knows is what it says.)
+        if (e.kind === 'lead' && e.say && LEADS[e.lead]) r.events.push({ kind: 'say', line: { text: LEADS[e.lead].know } });
         const title = e.kind === 'lead' ? w.journal.giveLead(e.lead) : null;
         if (title) r.events.push({ kind: 'say', line: { text: `Lead added: ${title}.`, tone: 'good' } });
       }

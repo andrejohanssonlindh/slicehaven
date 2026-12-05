@@ -37,6 +37,8 @@ export const KIND_PARENTS: Library['parents'] = {
   food: 'item',
   tool: 'item',
   container: 'item',
+  // Something written to be read: a letter, a notice (plan B11).
+  document: 'item',
   // Each people is a kind of its family: an Asharian is a kind of human (content/people).
   ...PEOPLE_KINDS,
 };

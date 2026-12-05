@@ -21,5 +21,15 @@ export default [
   // (An odd shape: the pan and its handle.)
   { id: 'pan', is: 'tool', look: 'An iron pan with a long handle.', size: 'bag', shape: ['##..', '####'], weight: 0.6, value: 20, spot: 8, ...loose('pan') },
   // The hero's money (plan B6): coins in a purse, counted in silver (`Loose.coins`).
+  // Something written (plan B11): read with *Read the …* by who knows its script (Asharian is written in the Jargian
+  // script). Paper burns as straw does. A placed letter may carry its own lead (the map's "lead"); the pilgrim's has one.
+  { id: 'letter', is: 'document', look: 'A folded letter, sealed with red wax.', size: 'pocket', shape: [2, 1], weight: 0.02, value: 0, material: 'straw', writing: { script: 'Jargisk skrift' }, spot: 12, ...loose('letter') },
+  {
+    id: 'pilgrims-letter', is: 'letter', name: 'letter', look: 'A folded letter, its seal broken, damp from the road.',
+    writing: {
+      script: 'Jargisk skrift', lead: 'hesma-well',
+      text: '"Dear brother, I prayed at Saint Hesma\'s statue on the west road, but no one in the hamlet would show me her well. An old woman says the saint\'s key once opened a well-house west of the road, before the lake rose. I mean to look for it before I come home. Your sister, Ilse."',
+    },
+  },
   { id: 'purse', is: 'container', name: 'purse', look: 'A leather purse drawn shut with a cord.', size: 'pocket', shape: [1, 1], weight: 0.1, value: 1, purse: true, spot: 12, ...loose('purse') },
 ] satisfies ThingDef[];

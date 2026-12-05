@@ -447,7 +447,7 @@ const doer = heroDoer(hero);
 const journal = makeJournal(() => world);
 const sheet = makeSheet(() => world, notify, save, doer, journal.added, () => packSheet.open());
 /** The hero's pockets and pack (plan B6, the "Pack" button). */
-const packSheet = makePackSheet(() => world, () => carryCapacity(doer.dice('attr:Kroppsbyggnad'), doer.dice(HAUL_SKILL), doer.load ?? 0), notify, save);
+const packSheet = makePackSheet(() => world, () => carryCapacity(doer.dice('attr:Kroppsbyggnad'), doer.dice(HAUL_SKILL), doer.load ?? 0), notify, save, (t) => sheet.act('verb:read', t));
 /** Talking to someone tapped (plan B3d). */
 /** A fight with someone tapped (plan B8a): it takes over from the talk, and the world waits while it lasts. */
 /** The hero's condition: fatigue and where it came from, dice off rolls, wounds (the "You" button). */

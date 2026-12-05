@@ -50,7 +50,8 @@
   ],
   "hero": { "house": "inn" },
   "props": [
-    { "kind": "statue", "x": -50, "z": -0.5, "rot": 0, "seed": 7, "lead": "statue-north" }
+    { "kind": "statue", "x": -50, "z": -0.5, "rot": 0, "seed": 7, "lead": "statue-north" },
+    { "kind": "pilgrims-letter", "x": -48.6, "z": 1.1, "rot": 0.4, "seed": 1 }
   ],
   "people": [
     { "id": "villager", "is": ["human", "job-miller"], "seed": 2, "does": [{ "do": "beat", "path": "lane" }] },

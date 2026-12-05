@@ -1,4 +1,5 @@
 import { LEADS } from '../../content/leads';
+import { THINGS } from '../../content/things';
 import type { ActTarget } from '../../core/world3d/actions';
 import { type Cares, type LeadStatus, giveLead, leadStatus, overheardLine } from '../../core/world3d/leads';
 import { hears } from '../../core/world3d/perceive';
@@ -56,6 +57,8 @@ export class Journal {
   lookAt(t: ActTarget): { title: string; look: string; added: boolean } | null {
     const id = this.propLeads.get(t.id);
     if (!id || !LEADS[id]) return null;
+    // Something written gives its lead when read, not at a look.
+    if (THINGS.has(t.kind) && THINGS.get(t.kind).writing) return null;
     const added = this.giveLead(id) !== null;
     return { title: LEADS[id].title, look: LEADS[id].know, added };
   }

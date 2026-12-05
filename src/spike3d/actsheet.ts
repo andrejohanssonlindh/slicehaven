@@ -54,6 +54,8 @@ export interface Sheet {
   close(): void;
   /** Every frame: an action waiting for the hero to arrive is done once they stop. */
   tick(): void;
+  /** Do an offer now, without walking (on something the hero carries: reading a letter in the pack). */
+  act(offer: string, target: ActTarget): void;
 }
 
 /**
@@ -74,7 +76,10 @@ export function whoseText(w: ReturnType<SpikeWorld['owners']['whoseAt']>, names:
 }
 
 /** The hero as a doer: what they roll for a skill or an attribute. */
-export const heroDoer = (hero: Hero): Doer => ({ id: 'hero', dice: (s) => diceOf(hero, s), load: hero.load ?? 0 });
+export const heroDoer = (hero: Hero): Doer => ({
+  id: 'hero', dice: (s) => diceOf(hero, s), load: hero.load ?? 0,
+  get scripts() { return hero.scripts ?? []; },
+});
 
 export function makeSheet(world: () => SpikeWorld, notify: (text: string) => void, save: () => void, doer: Doer, onLead: () => void = () => {}, onBox: () => void = () => {}): Sheet {
   const el = document.getElementById('act')!;
@@ -266,6 +271,7 @@ export function makeSheet(world: () => SpikeWorld, notify: (text: string) => voi
   return {
     open,
     close,
+    act: doIt,
     tick() {
       if (!pending || world().walking) return;
       const { offer, target } = pending;

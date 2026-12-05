@@ -127,6 +127,12 @@ export interface ThingDef {
    * kinds of goods in it the first time it is opened.
    */
   store?: { w: number; h: number; stock?: readonly string[] };
+  /**
+   * Something written to be read (plan B11, a letter): in what script (the creator's written languages, `Jargisk
+   * skrift`), what it says (our own words), and the lead reading it gives. A placed one may carry its own lead instead
+   * (the map's `"lead"`). Read with *Read the …*, by someone who knows the script.
+   */
+  writing?: { script: string; text?: string; lead?: string };
   /** An equipment package of the creator this bundle is (its Swedish key, `Tjuvutrustning`; plan B6). */
   package?: string;
   /**

@@ -55,6 +55,8 @@ export interface Doer {
   dice(skill: string): Dice;
   /** Load points their build adds (negative takes off: a dwarf's −8, the grant `belastning`); none is 0. */
   load?: number;
+  /** The scripts they read and write (the creator's written languages, `Jargisk skrift`); none, they can't read. */
+  scripts?: readonly string[];
 }
 
 /** What the world looks like to the rules, for the facts gates and harder rolls ask (`content/actions/facts.ts`). */
@@ -83,6 +85,8 @@ export interface ActWorld {
   leads?: Readonly<Record<string, unknown>>;
   /** A study a lead offers on this thing, if the hero has the lead and hasn't studied it yet. */
   leadStudy?: (t: ActTarget) => { lead: string; study: LeadStudy } | null;
+  /** The lead a placed thing carries itself (the map's `"lead"`), if any: a letter's own, over its kind's. */
+  leadOf?: (t: ActTarget) => string | null;
   /** Who owns what, and who may (plan B3c; `core/world3d/standing.ts`). Left out, the owner gate lets everything through. */
   owners?: OwnerView;
   /** What a doer holds now (its kind), or null: hands full can't take another or sit (plan B3b). Left out: hands are free. */
@@ -175,6 +179,8 @@ export type Outcome =
   | { lead: string }
   /** What a study of the thing taught about a lead: its true read, or the plausible wrong one (the lead's file has both). */
   | { learn: string; truth: boolean }
+  /** The doer reads the thing (its `writing`, plan B11): what it says, and the lead it gives. */
+  | { read: true }
   /**
    * The doer picks the thing up and holds it: openly, or out of sight (slipped away unseen; into the pack when it fits
    * there, plan B6). Or straight into their pockets or pack (`pack`, plan B6).
@@ -255,7 +261,8 @@ export type ActEvent =
   | { kind: 'make'; thing: string; at: Spot }
   | { kind: 'sit'; target: ActTarget }
   | { kind: 'noise'; at: Spot; loud: number; sound: string }
-  | { kind: 'lead'; lead: string }
+  /** A lead given; `say`: the world says what the lead knows (a read thing with no words of its own). */
+  | { kind: 'lead'; lead: string; say?: true }
   | { kind: 'learn'; lead: string; truth: boolean }
   /** The doer picked up the thing (held openly, or out of sight); they put down what they held, here. */
   | { kind: 'carry'; target: ActTarget; hidden: boolean; pack?: true }
@@ -404,7 +411,13 @@ function apply(outs: readonly Outcome[], target: ActTarget | null, at: Spot, nam
       events.push({ kind: 'sit', target });
     } else if ('lead' in o) events.push({ kind: 'lead', lead: o.lead });
     else if ('learn' in o) events.push({ kind: 'learn', lead: o.learn, truth: o.truth });
-    else if ('carry' in o) {
+    else if ('read' in o) {
+      const wr = target ? world.things.get(target.kind).writing : undefined;
+      if (!target || !wr) throw new Error('reading needs something written');
+      if (wr.text) events.push({ kind: 'say', line: { text: wr.text } });
+      const lead = world.leadOf?.(target) ?? wr.lead;
+      if (lead) events.push({ kind: 'lead', lead, ...(wr.text ? {} : { say: true as const }) });
+    } else if ('carry' in o) {
       if (!target) throw new Error('carrying needs a thing to pick up');
       events.push({ kind: 'carry', target, hidden: o.carry !== 'open', ...(o.carry === 'pack' ? { pack: true as const } : {}) });
     } else if ('pack' in o) events.push({ kind: 'pack' });

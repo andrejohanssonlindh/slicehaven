@@ -165,4 +165,24 @@ describe('the action frame', () => {
     expect(r.events).toContainEqual({ kind: 'time', minutes: 30 });
     if (r.success) expect(r.events).toContainEqual({ kind: 'state', id: stool.id, key: 'broken', value: false });
   });
+
+  it('a letter is read by who knows its script (B11): what it says, and the lead it gives', () => {
+    const letter: ActTarget = { id: 'pilgrims-letter@1,1', kind: 'pilgrims-letter', x: 1, z: 1, level: 0, house: null };
+    const w = world();
+    expect(offers(letter, letter, doer, w, ACTIONS).map((o) => o.id)).toContain('verb:read');
+    // The shepherd can't read: offered, but refused.
+    const no = perform('verb:read', letter, letter, doer, w, ACTIONS);
+    expect(no.done).toBe(false);
+    expect(no.reason).toContain("can't read");
+    const reader: Doer = { ...doer, scripts: ['Jargisk skrift'] };
+    const r = perform('verb:read', letter, letter, reader, w, ACTIONS);
+    expect(r.done).toBe(true);
+    expect(r.roll).toBeUndefined();
+    expect(r.events.some((e) => e.kind === 'say' && e.line.text.includes('Saint Hesma'))).toBe(true);
+    expect(r.events).toContainEqual({ kind: 'lead', lead: 'hesma-well' });
+    // Written as picked in the creator ("Jargisk") reads too; a plain letter carries its own lead, the world says it.
+    const plain: ActTarget = { ...letter, id: 'letter@2,2', kind: 'letter' };
+    const own = perform('verb:read', plain, plain, { ...doer, scripts: ['jargisk'] }, { ...w, leadOf: () => 'statue-north' }, ACTIONS);
+    expect(own.events).toContainEqual({ kind: 'lead', lead: 'statue-north', say: true });
+  });
 });

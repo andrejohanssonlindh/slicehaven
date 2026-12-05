@@ -1,5 +1,5 @@
 import { THINGS } from '../content/things';
-import { thingName } from '../core/world3d/actions';
+import { type ActTarget, thingName } from '../core/world3d/actions';
 import { kgText } from '../core/world3d/carry';
 import { silverText } from '../core/world3d/trade';
 import { type Grid, type PackItem, type PackSpot, type Side, BOX, PACK, SIDE, SIDES, coverOf, extent, inBox, turned } from '../core/world3d/inventory';
@@ -27,7 +27,11 @@ function hueOf(kind: string): number {
 
 const nameOf = (kind: string): string => (THINGS.has(kind) ? t(`thing.${kind}.name`, thingName(THINGS.get(kind))) : kind);
 
-export function makePackSheet(world: () => SpikeWorld, capacity: () => number, notify: (s: string) => void, save: () => void): PackSheet {
+/**
+ * `read`: read something written on you (plan B11), through the action sheet (the frame's *Read the …*, its lines and
+ * the lead it gives).
+ */
+export function makePackSheet(world: () => SpikeWorld, capacity: () => number, notify: (s: string) => void, save: () => void, read: (t: ActTarget) => void = () => {}): PackSheet {
   const el = document.getElementById('pack')!, body = el.querySelector<HTMLElement>('.body')!;
   const openBtn = document.getElementById('pack-open')!;
   let picked: string | null = null;
@@ -48,6 +52,16 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
     if (ok) save();
     render();
   };
+
+  /** A *Read* button for something written (a letter on you, or in the open chest): read where the hero stands. */
+  function readButton(id: string, kind: string): HTMLButtonElement | null {
+    if (!THINGS.get(kind).writing) return null;
+    return button(t('pack.read', 'Read'), () => {
+      const h = world().hero;
+      read({ id, kind, x: h.x, z: h.z, level: h.level, house: h.house });
+      render();
+    });
+  }
 
   /** The cell size that lets the pack and both sides fit the sheet's width. */
   const cellPx = (cols: number): number => Math.max(26, Math.min(44, Math.floor((el.clientWidth - 40) / cols)));
@@ -184,6 +198,8 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
       s.textContent = t('pack.inhand', 'In hand: {name}', { name: nameOf(held.kind) });
       row.appendChild(s);
       if (pack.spotFor(held.kind, heldId)) row.appendChild(button(t('pack.putin', 'Put in pack'), () => changed(pack.stashHeld(heldId))));
+      const rd = readButton(heldId, held.kind);
+      if (rd) row.appendChild(rd);
       body.appendChild(row);
     }
 
@@ -251,6 +267,8 @@ export function makePackSheet(world: () => SpikeWorld, capacity: () => number, n
         if (ok) picked = null;
         changed(ok, t('pack.boxfull', 'There is no room for it in there.'));
       }));
+      const rd = readButton(id, l.kind);
+      if (rd) bar.appendChild(rd);
       bar.appendChild(button(t('pack.turn', 'Turn'), () => changed(pack.turn(id), t('pack.noturn', 'No room to turn it here.'))));
       bar.appendChild(button(t('pack.takeout', 'Take out'), () => {
         const ok = pack.takeOut(id);

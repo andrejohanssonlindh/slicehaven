@@ -1,4 +1,4 @@
-/* Browser test: leads (B11): tap the statue on the Hamlet's west road and the lead is added; the innkeeper can be asked about it and hands over the next; the journal shows both. */
+/* Browser test: leads (B11): tap the statue on the Hamlet's west road and the lead is added; the innkeeper can be asked about it and hands over the next; the journal shows both. A letter by the statue, read from the Pack sheet. Overheard leads. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
 
@@ -47,6 +47,37 @@ describe('spike3d leads', () => {
     await page.waitForTimeout(300);
     expect(await page.locator('#journal .lead').count()).toBe(2);
     await page.screenshot({ path: `${OUT}leads-journal.png` });
+    expect(errors).toEqual([]);
+  });
+
+  it('carried: a letter by the statue, packed and read from the Pack sheet; only who knows the script reads it', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=hamlet&nogov', { storage: easy });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    await w('(w.dayMinutes = 0, w.weather.setHour(11), w.placeHeroAt(-48.6, 2.4), 0)');
+    await page.waitForTimeout(1500);
+    await w('(Object.keys(w.leads).forEach((k) => delete w.leads[k]), 0)');
+    const letter = (await w(`(() => { const p = w.layout.props.find((q) => q.kind === 'pilgrims-letter'); return { id: p.kind + "@" + Math.round(p.x * 10) + "," + Math.round(p.z * 10), kind: p.kind, x: p.x, z: p.z, level: 0, house: null }; })()`)) as { id: string };
+    // Looking at it gives nothing yet: a letter is read.
+    expect(await w(`w.journal.lookAt(${JSON.stringify(letter)})`)).toBeNull();
+    const r = (await w(`w.acting.act('verb:pack', ${JSON.stringify(letter)}, { id: "hero", dice: () => ({ n: 3, mod: 0 }) })`)) as { done: boolean };
+    expect(r.done).toBe(true);
+    expect(await w(`!!w.carry.loose[${JSON.stringify(letter.id)}]?.in`)).toBe(true);
+    // In the Pack sheet: tap it, Read. The shepherd reads no script.
+    await page.click('#pack-open');
+    await page.locator(`#pack .item[data-id="${letter.id}"]`).first().click();
+    await page.getByRole('button', { name: 'Read', exact: true }).click();
+    await page.waitForTimeout(300);
+    expect(await page.textContent('#notice')).toContain("can't read");
+    expect(await w('Object.keys(w.leads)')).toEqual([]);
+    // Someone who writes the Jargian script (as the creator gives it) reads it: what it says, and the lead.
+    await page.evaluate('window.spike.hero.scripts = ["Jargisk skrift"]');
+    // (Still picked in the sheet.)
+    await page.getByRole('button', { name: 'Read', exact: true }).click();
+    await page.waitForFunction(() => document.getElementById('notice')!.textContent!.includes('Lead added'), undefined, { timeout: 10_000 });
+    expect(await page.textContent('#notice')).toContain('Saint Hesma');
+    expect(await w('Object.keys(w.leads)')).toEqual(['hesma-well']);
+    await page.screenshot({ path: `${OUT}leads-letter.png` });
     expect(errors).toEqual([]);
   });
 

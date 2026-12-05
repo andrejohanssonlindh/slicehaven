@@ -43,7 +43,7 @@ An opening is what puts a try on the table. A try shows only while one of its op
 | **Found in the world** | The statue on the north road; a burnt-out farm; fresh graves; a notice on the inn door; tracks into the wood | A kind of thing can carry a lead (`lead` on the kind, or on one placed thing). Looking at it, or a successful study or search, gives it. A map rule can scatter *curiosities* (statues, cairns, ruins) the way it scatters trees |
 | **Told** | *Ask what they know* goes well: the innkeeper mentions the stranger asking about you | Each person knows a few leads, from where they live, their calling and their kind (an innkeeper knows travellers' gossip, a priest knows the shrine's history). A good ask hands one over |
 | **Overheard** | Walk past two farmers at the gathering: "…and the mill's been dark three nights" | People at a place or an event say lines among themselves; within hearing (B5), a line can carry a lead |
-| **Carried** | A letter in a dead man's coat; a found map (D4) | An item gives its lead when read (B6) |
+| **Carried** | A letter in a dead man's coat; a found map (D4) | An item gives its lead when read (B6). *Built 2026-12-05:* a kind's `writing` (its script, its words, its lead; a placed one may carry its own); *Read the …* needs the script (the creator's written languages) |
 | **Your past** | Your sister went to the capital and never wrote | The creator's life events (Friends & Foes and the rest) become starting leads |
 | **Asked of you** | The miller asks you to find out who's taking his grain | **A quest is a lead with someone waiting**: the same thing, plus a giver, stakes and a reward (D2) |
 
