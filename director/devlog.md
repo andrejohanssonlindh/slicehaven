@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-05 — Farmsteads (C1)
+
+- A new map rule, **farmstead**: a farmhouse at the back of a trodden yard, with a barn and a shed facing in from the sides and the open side toward the road. A well goes in the yard if the map asks for one. It's one line in a map, with no coordinates but its middle.
+- Two new kinds of building, **barn** (tall, planked, a wide door, hay and sacks inside) and **shed** (wood, crates), and their rooms. Barns, sheds and the stable no longer have a chimney.
+- Trees and shrubs scattered by a map now keep off trodden ground, so none grow in a farmyard. Barrels and pillars may still stand on an arena's floor.
+- One farm stands at the Hamlet's east end, south of the road, and two of the Hamlet's crowd may make it their home.
+- **Try it:** Hamlet, walk east along the road past home4 and turn south.
+- Tests: the maps test (no problems), a browser test (the three buildings, hay in the barn, the roof lifted). The Hamlet's house count in the maps test is 15 now.
+
 ## 2026-12-05 — Water by where it came from (B14)
 
 - Water now carries where it came from: the **well** (new, on the Hamlet green) is clean, the **lake** shore gives lake water, and a **puddle** after rain is worse.

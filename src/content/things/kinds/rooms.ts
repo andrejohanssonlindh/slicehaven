@@ -143,6 +143,24 @@ const things: ThingDef[] = [
     { piece: 'straw', rule: center() },
     { piece: 'litter', rule: free },
   ]),
+  // A farm's barn and shed (plan C1): hay and grain, wood and tools. No one sleeps there.
+  room('barnfloor', 'room', 'A barn: hay stacked high, sacks of grain, a cart\'s worth of straw on the floor.', [
+    { piece: 'haybale', n: 3, rule: side('right', 0.9) },
+    { piece: 'haybale', n: 2, rule: side('left', 0.9) },
+    { piece: 'sacks', rule: corner('backLeft') },
+    { piece: 'sacks', rule: corner('backRight') },
+    { piece: 'hooks', rule: back(0.5), lift: 30 },
+    { piece: 'straw', rule: center() },
+    { piece: 'keg', rule: side('left', 0.5) },
+    { piece: 'broom', rule: side('right', 0.5) },
+    { piece: 'litter', rule: free },
+  ]),
+  room('woodshed', 'room', 'A shed: split wood, crates, a broom.', [
+    { piece: 'kindling', rule: back(0.5) },
+    { piece: 'cratestack', rule: side('left', 0.6) },
+    { piece: 'basket', rule: side('right', 0.6) },
+    { piece: 'broom', rule: free },
+  ]),
   room('bakery', 'room', 'A bakery: an oven, a kneading trough, loaves on the shelves.', [
     { piece: 'oven', rule: corner('backRight'), fire: true },
     { piece: 'kneadtrough', rule: corner('backLeft') },

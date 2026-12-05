@@ -21,6 +21,7 @@
     { "id": "stable", "plan": "stable", "walls": "plank", "roof": "thatch", "at": { "road": 0, "t": 0.92, "side": "north" } }
   ],
   "rules": [
+    { "rule": "farmstead", "id": "farm", "at": [54, 21], "opens": 270, "yard": 14, "well": true },
     { "rule": "torches", "road": 0, "every": 14, "side": "south", "offset": 1.1 },
     { "rule": "scatter", "kind": "tree", "count": 70, "area": { "ring": [0, 0, 40, 64] }, "mix": ["oak", "oak", "pine", "pine", "pine", "dead", "young"] },
     { "rule": "scatter", "kind": "tree", "count": 18, "area": { "rect": [-50, -30, 50, -8] }, "mix": ["oak", "oak", "young", "pine"] },
@@ -29,7 +30,7 @@
     {
       "rule": "crowd", "id": "towns", "count": 10, "seed": 300,
       "kinds": [["human", "job-farmer"], ["human", "job-miller"], ["dwarf", "job-farmer"], ["elf", "job-miller"], ["missla", "job-farmer"]],
-      "homes": ["home1", "home2", "home3", "home4", "fish", "herbs"],
+      "homes": ["home1", "home2", "home3", "home4", "fish", "herbs", "farm"],
       "does": [
         { "when": { "event": "gathering" }, "do": "attend", "at": "speaker", "ring": 3 },
         { "when": { "hours": [6, 8] }, "do": "tendfire" },

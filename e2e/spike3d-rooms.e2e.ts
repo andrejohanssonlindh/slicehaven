@@ -1,4 +1,4 @@
-/* Browser test: every house shows its own room when its roof is lifted. */
+/* Browser test: every house shows its own room when its roof is lifted; a farmstead (C1) and its barn. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
 
@@ -27,6 +27,25 @@ describe('spike3d rooms', () => {
       expect(await w(`[...w.props.fixedTo].every(([o, id]) => o.visible === (id !== ${JSON.stringify(id)}))`)).toBe(true);
       await page.screenshot({ path: `${OUT}spike3d-room-${id}.png` });
     }
+    expect(errors).toEqual([]);
+  });
+
+  it('a farmstead (C1): farmhouse, barn and shed round a trodden yard, the barn full of hay', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet');
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    await w('(w.dayMinutes = 0, w.weather.setHour(11), w.placeHeroAt(54, 16), 0)');
+    await page.waitForFunction(() => ['farm', 'farm-barn', 'farm-shed'].every((id) => (window as any).spike.world.houses.some((h: any) => h.built.place.id === id)), undefined, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${OUT}farmstead.png` });
+    const barn = (await w(`w.standingOf('farm-barn').furniture.map((g) => g.userData.thing && g.userData.thing.kind).filter(Boolean)`)) as string[];
+    expect(barn.filter((k) => k === 'haybale').length).toBeGreaterThanOrEqual(3);
+    const shed = (await w(`w.standingOf('farm-shed').furniture.map((g) => g.userData.thing && g.userData.thing.kind).filter(Boolean)`)) as string[];
+    expect(shed).toContain('kindling');
+    // Lift the barn's roof to see inside.
+    await w(`(w.housing.toggleRoof('farm-barn'), 0)`);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${OUT}farmstead-barn.png` });
     expect(errors).toEqual([]);
   });
 });

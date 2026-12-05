@@ -84,7 +84,7 @@
 ## C. Making places (feeds the first village)
 | | Item | Notes | Needs |
 |---|---|---|---|
-| ⬜ C1 | **Farmsteads**: a map rule for a farm (a few small buildings round a yard), beside the street rule | One more rule file; small buildings are kinds of building | — |
+| 🔶 C1 | ***First slice built 2026-12-05:** the map rule `farmstead`: a farmhouse at the back of a trodden yard, a barn (hay, grain) and a shed (wood, crates) facing in from the sides, open toward the road, a well if asked for. Barns, sheds and the stable have no chimney now. One stands at the Hamlet's east end, south of the road; two of the Hamlet's crowd may live there. **Try it:** Hamlet, walk east along the road past home4. Not yet: fences, fields (C2), animals (C3), farm work in people's days.* **Farmsteads**: a map rule for a farm (a few small buildings round a yard), beside the street rule | One more rule file; small buildings are kinds of building | — |
 | ⬜ C2 | **Crops and fields**: wheat, ground crops, growing over time | Crops are kinds of plant. Growing needs **a calendar** (days and seasons on the one clock), a small foundation of its own | — |
 | ⬜ C3 | **Pasture**: tall grass, paddocks, grazing animals. *From your playtest notes:* **small animals mostly for show** (birds, hares, rats), which can be shot down once there is ranged combat (B8d) | Animals are **kinds of creature**, a new family. Not people, but they use the same walking and behaviours | — |
 | ⬜ C4 | **Mounts and carriages**: the hero and NPCs riding, riding in a carriage. *Mount stat blocks (13 animals, horses to elephant) are in the adventurer's handbook; the full mounted-combat rules in the combat book (extracted 2026-11-10)* | Something carried by something else that walks | A2, C3 |

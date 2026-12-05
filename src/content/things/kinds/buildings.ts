@@ -59,6 +59,34 @@ const things: ThingDef[] = [
       door: { width: 2.0, height: 2.25, at: { spread: 1.2 } },
       sideWindows: 'perBay',
       ground: { stalls: { count: 5, depth: 3.0 } },
+      chimney: false,
+    },
+  },
+  // A farm's outbuildings (plan C1, the `farmstead` rule): a barn with a wide door, and a small shed.
+  {
+    id: 'barn',
+    is: 'building',
+    look: 'A tall plank barn with a wide door, smelling of hay.',
+    building: {
+      size: { width: 9, depth: 6 },
+      storeys: [3.2],
+      door: { width: 2.2, height: 2.5, at: { spread: 1.0 } },
+      sideWindows: 'one',
+      ground: 'open',
+      chimney: false,
+    },
+  },
+  {
+    id: 'shed',
+    is: 'building',
+    look: 'A low shed for wood and tools.',
+    building: {
+      size: { width: 4, depth: 3.2 },
+      storeys: [2.2],
+      door: { width: 1.0, height: 1.85, at: { spread: 0.4 } },
+      sideWindows: 'one',
+      ground: 'open',
+      chimney: false,
     },
   },
 ];

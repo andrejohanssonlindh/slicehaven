@@ -50,6 +50,8 @@ export interface BuildingPlan {
   sideWindows: 'one' | 'perBay';
   /** A diagonal brace on the right wall (a cottage). */
   braced?: boolean;
+  /** No chimney (a barn, a shed, a stable: no fire inside). */
+  chimney?: false;
   /** The ground floor: one room, or stalls along the back with an aisle in front. */
   ground: 'open' | { stalls: { count: number; depth: number } };
   /** Storeys above: the first floor is a corridor along the front with rooms behind it (`shares` of the width, `roles` of the rooms). Stairs rise from the front-left. */
@@ -261,11 +263,13 @@ export function buildHouse(spec: House3DSpec, plan: BuildingPlan): HouseModel {
   addBeam(roof, [-hw - over * 0.8, ridgeY + thick * 0.75, 0], [hw + over * 0.8, ridgeY + thick * 0.75, 0], thick * 1.6, [0, 1, 0]);
 
   // Chimney: stone stack on the right gable end, rising through the roof.
-  const chimney = part('stone', topLevel, 'chimney').mesh;
   const cx = hw - 0.75, cz = -hd * 0.3;
   const chTop = ridgeY + 0.9;
-  addBox(chimney, [cx - 0.35, top - 0.2, cz - 0.35], [cx + 0.35, chTop, cz + 0.35], { aoBottom: 0.6, aoTop: 1 });
-  addBox(chimney, [cx - 0.42, chTop, cz - 0.42], [cx + 0.42, chTop + 0.12, cz + 0.42], { aoBottom: 0.8 });
+  if (plan.chimney !== false) {
+    const chimney = part('stone', topLevel, 'chimney').mesh;
+    addBox(chimney, [cx - 0.35, top - 0.2, cz - 0.35], [cx + 0.35, chTop, cz + 0.35], { aoBottom: 0.6, aoTop: 1 });
+    addBox(chimney, [cx - 0.42, chTop, cz - 0.42], [cx + 0.42, chTop + 0.12, cz + 0.42], { aoBottom: 0.8 });
+  }
 
   // Where the door is, and how big.
   const bays = Math.max(2, Math.round(W / 2));

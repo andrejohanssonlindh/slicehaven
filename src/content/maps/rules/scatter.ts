@@ -25,6 +25,7 @@ const scatter: MapRule = {
     ];
     const pick = spotIn(u.area, () => rng.next(), half - edge);
     const own = keep(u.kind);
+    const grows = isTree || (ctx.things.has(u.kind) && ctx.things.get(u.kind).chain.includes('plant'));
     const r = own + (u.gap ?? (isTree ? 2.6 : 0.8));
     let got = 0;
     for (let tries = 0; got < u.count && tries < u.count * 80; tries++) {
@@ -32,6 +33,8 @@ const scatter: MapRule = {
       if (Math.abs(x) > half - edge || Math.abs(z) > half - edge) continue;
       if (ctx.lakeD(x, z) < 1.6 || ctx.roadD(x, z) < 1.4) continue;
       if (ctx.boxes.some((b) => shapeDist(b, x, z) < (isTree ? 2.4 : 1.2))) continue;
+      // (Nothing grows on trodden ground: a farm's yard. Barrels and pillars may stand there.)
+      if (grows && ctx.mud.some((m) => Math.hypot(m.x - x, m.z - z) < m.r * 0.8)) continue;
       if (placed.some((o) => Math.hypot(o.x - x, o.z - z) < r + o.r)) continue;
       placed.push({ x, z, r: own });
       got++;
