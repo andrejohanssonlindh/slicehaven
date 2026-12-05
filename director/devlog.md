@@ -2,6 +2,12 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-05 — Moving off as a fire spreads (B7)
+
+- Who keeps away from a fire now moves off again when it spreads to something near them. Who fights it goes up to the next thing that catches. The cry is raised once per fight, not for every thing the fire spreads to.
+- **Try it:** in the inn, set a bench alight with guests near another bench a few metres away; let it spread.
+- Tests: a new browser test (a guest moves off when the thing beside them catches; it fails without the change). The fire browser tests pass 8/8.
+
 ## 2026-12-03 — "Fire! Bring water!" (B7)
 
 - Whoever goes to fight a fire cries out. Anyone who hears it and would fight it (it's their home, or they're bold, like the guard) comes running from the street or another floor.

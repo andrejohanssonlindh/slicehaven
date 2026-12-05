@@ -48,7 +48,8 @@ The rules already have most of this **for people**, from the fight rules: *ignit
 - **Fetching a bucket (built 2026-12-03):** who goes to fight it first takes up a bucket standing free within 12 m on their floor, if their hands are empty, and beats at the flames with water at hand (+3D6). When it's out they set the bucket down where they stand; their household brings it home like any stray.
 - **Blame (built 2026-12-03):** setting someone's thing alight is harm when it's *seen*. Set unseen, the world remembers it for two hours: anyone who finds that fire, or one spread from it (within 8 m), and sees the hero within 6 m of it takes it as harm done before their eyes, once. Who saw it set has already answered. Not saved: a reload forgets who did it. (Only the hero sets fires so far; the map's people would need watching too.)
 - **Calling for help (built 2026-12-03):** who goes to fight a fire cries out ("Fire! Fire! Bring water!", as loud as 30 m in the open; walls and floors cut it). Whoever hears it and would fight it (theirs, or bold) comes from wherever they are, the street or another floor, and fetches a bucket on the way if one is near. Once fighting, they keep at it while it burns, even out of sight of it.
-- **Not yet:** fleeing a fire that spreads toward them.
+- **Moving off as it spreads (built 2026-12-05):** the world gives each the burning thing nearest them, and every second and a half they look again: who keeps away moves off when it's within 4 m of them, who fights it goes up to the next thing that caught. The cry is raised once, not again for each thing it spreads to.
+- **Not yet:** running from a fire that blocks the way out (they move off along the line from it, not toward a door).
 
 ## Next slices (not built)
 1. **Fear and other effects on the mind** with B8f and magic (B9): a spell is an ability that applies effects.

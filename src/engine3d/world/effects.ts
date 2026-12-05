@@ -185,8 +185,8 @@ export class Effects {
       if (c.mind.fire?.thing.id === near.id) continue;
       const theirs = !!near.house && near.house === c.mind.home;
       const fight = theirs || bold;
-      // Who goes to fight it raises the cry, for others to come (once for each fire they take on).
-      if (fight) {
+      // Who goes to fight it raises the cry, for others to come (once, not again as it spreads to the next thing).
+      if (fight && !c.mind.fire?.fight) {
         w.senses.makeNoise({ x: a.x, z: a.z, house: a.house, level: a.stair ? 0 : a.level, loud: FIRE_REACTION.cry, kind: FIRE_CRY, by: c.who.id });
         w.onSpeak?.(c.who.id, w.talking.talkPerson(c.who.id)?.name ?? c.who.id, t('fire.cry', 'Fire! Fire! Bring water!'));
       }

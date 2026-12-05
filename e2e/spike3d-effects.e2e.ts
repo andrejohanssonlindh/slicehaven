@@ -180,6 +180,48 @@ describe('spike3d effects', () => {
     expect(errors).toEqual([]);
   });
 
+  it('who keeps away from a fire moves off again when it spreads to a thing beside them', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; return ${fn}; })()`);
+    // In the inn: two burnable things on the taproom floor 4–9 m apart, and a guest (not of the inn, not bold) by one.
+    const r = (await w(`(() => {
+      const ts = w.standingOf('inn').furniture.map((g) => w.acting.targetOf(g)).filter((t) => t.level === 0 && ['stool', 'table', 'innbench', 'longTable'].includes(t.kind));
+      let pair = null;
+      for (const a of ts) for (const b of ts) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (!pair && d > 4 && d < 9) pair = [a, b]; }
+      if (!pair) return null;
+      const [near, far] = pair;
+      w.placeHeroAt(far.x + 1, far.z + 1, 0);
+      const put = (c) => { const a = c.mind.actor; a.legs = []; a.stair = null; a.foot = null; a.x = near.x + 0.8; a.z = near.z + 0.8; a.house = 'inn'; a.level = 0; delete a.answer; };
+      w.states.set(far.id, far.kind, 'burning', 1);
+      for (const c of w.cast) {
+        if (c.who.home === 'inn') continue;
+        put(c);
+        for (const x of w.cast) if (x !== c) { delete x.mind.fire; x.mind.senses.heard = []; }
+        w.effects.round();
+        if (c.mind.fire && !c.mind.fire.fight) {
+          // Everyone else out of it (no one else comes to beat it out).
+          for (const x of w.cast) if (x !== c) { x.mind.actor.house = null; x.mind.actor.x += 200; delete x.mind.fire; }
+          return { who: c.who.id, near, far };
+        }
+        delete c.mind.fire;
+        c.mind.actor.house = null; c.mind.actor.x += 200;
+      }
+      return null;
+    })()`)) as { who: string; near: { id: string; kind: string; x: number; z: number }; far: { id: string } } | null;
+    expect(r).not.toBeNull();
+    const { who, near } = r!;
+    // The thing beside them catches: the burning thing nearest them is now that one, and they move off from it.
+    await w(`(() => { const a = w.cast.find((c) => c.who.id === ${JSON.stringify(who)}).mind.actor; a.legs = []; a.x = ${near.x + 0.8}; a.z = ${near.z + 0.8}; w.states.set(${JSON.stringify(near.id)}, ${JSON.stringify(near.kind)}, 'burning', 1); w.effects.round(); return 0; })()`);
+    expect(await w(`w.cast.find((c) => c.who.id === ${JSON.stringify(who)}).mind.fire.thing.id`)).toBe(near.id);
+    await page.waitForFunction(
+      (a) => { const m = (window as any).spike.world.cast.find((c: any) => c.who.id === a.who).mind.actor; return Math.hypot(m.x - a.x, m.z - a.z) > 3; },
+      { who, x: near.x, z: near.z }, { timeout: 20_000 },
+    );
+    await page.screenshot({ path: `${OUT}fire-flee.png` });
+    expect(errors).toEqual([]);
+  });
+
   it('the innkeeper sees a stool burning in the inn and goes to put it out', async () => {
     const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick });
     await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 60_000 });
