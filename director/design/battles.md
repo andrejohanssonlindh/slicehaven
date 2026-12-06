@@ -35,9 +35,22 @@
 - While a battle lasts the world waits, as in a duel (the clock, everyone else), but the hero walks on and can watch.
 
 ## Known gaps (next)
-- The hero can't join a battle yet (tapping a fighter says "They are fighting"). Joining needs the duel's panel to face several foes (pick whom to strike). Planned after ranged.
+- ~~The hero can't join a battle yet.~~ Built 2026-12-06, see *Joining a battle* below.
 - Those knocked out in a battle wake later and, still in their band, may start it again on sight. Those who yielded are out of the quarrel for good (saved).
 - With vision on, a battle far off is in the dark until you walk nearer (Watch moves the view, not your eyes).
+
+## Joining a battle (B8e, 2026-12-06)
+- **The battle panel has a button per side: *Join the Reeve's men*, *Join the brigands*.** You must be within 50 m of someone in it. At the next round's start the battle moves to the fight panel, and you fight on that side.
+- **One foe in focus**: the cards, the bubble and your moves are about them. It's the one you're crossing blades with; free, the one you tapped (tap a foe to face them), else the nearest. When they fall you face the next.
+- Everyone else chooses by their own style, as when you watch. What they do among themselves plays quickly without dice, and their walking isn't told; what touches you is rolled out as in a duel.
+- **Offers to yield:** one who faces you asks *you* (*Let Djeri yield* under Other); the others answer each other by their styles.
+- Latecomers still join, round by round.
+- **Get away** (Other, when free and the focus is more than 12 m off) leaves the battle. It goes on in its panel without you, and you can join again.
+- **Under the hood:** your side is numbered 0 while you're in it, as in a duel (`swapSides` in `core/combat.ts`). Getting away takes you out of your sub-fight (`withoutFighter`) and gives the old numbering back.
+- **Not yet:**
+  - Your friends don't follow orders.
+  - You can't be the one who starts a battle by attacking a band member: talk's *Fight* is still a duel.
+  - If you die, the battle stops with you (the end of the game).
 
 ## Ranged and magic
 Next, in this order (the director): [ranged](ranged.md) (first slice built the same day: archers on both sides) and then magic ([the proposal](magic.md), Q53 taken as agreed: fire first). Each will be tried on this same field: archers on both sides, then a hedge witch.

@@ -28,6 +28,8 @@ import { hitWord } from '../fight/words';
 
 /** Packed earth: the ground's difficulty to run on (a map's ground per spot comes later). */
 const GROUND = 6;
+/** How near the hero must be to anyone in a battle to join it, metres. */
+const JOIN_REACH = 50;
 /** The speeds a battle can play at (a round in `ROUND_SECONDS / speed` real seconds). */
 const SPEEDS = [1, 2, 4];
 
@@ -37,6 +39,25 @@ export interface BattleUI {
   readonly on: boolean;
   /** Is this person fighting in the battle going on? */
   has(id: string): boolean;
+  /** The side this person fights on (its name), if they are in the battle. */
+  sideOf(id: string): string | null;
+  /**
+   * The hero joins (B8e): at the start of the next round the battle is handed over to the fight page
+   * (`onJoin`), which plays it from then on with the hero choosing; this panel hides. `side`: the side they join.
+   */
+  join(side: number): void;
+  /** Where the battle goes when the hero joins (set by the page). */
+  onJoin: (h: BattleHandover, side: number) => void;
+  /** The hero got away from a battle they were in: it goes on here without them. */
+  resume(h: BattleHandover): void;
+}
+
+/** A battle as handed between this panel and the fight page (B8e): the fight, everyone's style and name, the sides. */
+export interface BattleHandover {
+  fight: Fight;
+  styles: Map<string, Style>;
+  names: Map<string, string>;
+  sides: BattleSide[];
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -68,12 +89,18 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     ok: button('ok', () => end()),
     watch: button('watch', () => { const w = world(); w.fights.watching = !w.fights.watching; w.follow = true; draw(); }),
   };
+  /** Join a side (one button per side, made as the battle begins). */
+  const joinEl = document.createElement('div');
+  joinEl.className = 'join';
+  ctlEl.after(joinEl);
 
   let fight: Fight | null = null;
   let sides: BattleSide[] = [];
   let paused = false;
   let speed = 1;
   let over = false;
+  /** The side the hero asked to join (taken at the next round's start). */
+  let joining: number | null = null;
   const styles = new Map<string, Style>();
   const names = new Map<string, string>();
   const rng = Rng.fromSeed(`battle:${Date.now()}`);
@@ -142,6 +169,20 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     ctl.pause.textContent = paused ? t('battle.go', '▶ Go on') : t('battle.pause', '⏸ Pause');
     ctl.speed.textContent = t('battle.speed', 'Speed {s}×', { s: speed });
     ctl.watch.textContent = w.fights.watching ? t('battle.followme', 'Follow me') : t('battle.watch', 'Watch');
+    // Join a side (B8e): not once it is over, nor knocked out, nor when it is too far off to reach.
+    const hurt = w.fights.injuriesOf('hero');
+    const near = fight.fighters.some((f) => { const at = w.fights.fighterAt(f.id); return !!at && Math.hypot(at.x - w.hero.x, at.z - w.hero.z) <= JOIN_REACH; });
+    joinEl.hidden = over || !!hurt?.out || !!hurt?.dead;
+    joinEl.replaceChildren(...sides.map((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.move = `join:${i}`;
+      b.disabled = !near || joining !== null;
+      b.textContent = joining === i ? t('battle.joining', 'Joining {side}…', { side: s.name }) : t('battle.joinside', 'Join {side}', { side: s.name });
+      b.title = near ? '' : t('battle.toofar', 'Too far off: come nearer');
+      b.addEventListener('click', () => { joining = i; paused = false; draw(); });
+      return b;
+    }));
   }
 
   /** Who answers an offer to yield: the foe they are fighting (else the nearest), by their style. */
@@ -320,8 +361,17 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
       styles.set(id, styleFor(p.tags, p.fights));
       fight.fighters.push({ ...personFighter(w, id, w.acting.sheetOf(id), at), side });
       sides[side] = { ...sides[side], ids: [...sides[side].ids, id] };
-      log(t('battle.arrives', '{who} comes up and joins the {band}.', { who: p.name, band: sides[side].name }), 'info');
+      log(t('battle.arrives', '{who} comes up and joins {band}.', { who: p.name, band: sides[side].name }), 'info');
     }
+  }
+
+  /** Hand the battle to the fight page: the hero is in it now (B8e). */
+  function handOver(side: number): void {
+    const h: BattleHandover = { fight: fight!, styles: new Map(styles), names: new Map(names), sides: sides.map((s) => ({ ...s, ids: [...s.ids] })) };
+    fight = null;
+    joining = null;
+    root.hidden = true;
+    api.onJoin(h, side);
   }
 
   /** Play rounds until one side is left. */
@@ -332,6 +382,7 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
         const at = w.fights.fighterAt(f.id);
         if (at) { f.x = at.x; f.z = at.z; }
       }
+      if (joining !== null) return handOver(joining);
       // (Before any plea is answered: a band about to give up may see its friends come up.)
       joinLate();
       answerYields();
@@ -350,6 +401,7 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
       draw();
     }
     if (!fight) return;
+    if (joining !== null) return handOver(joining);
     over = true;
     const won = sides[fight.winner ?? -1];
     log(won ? t('battle.won', '{side} have won.', { side: won.name }) : t('battle.nobody', 'No one is left standing.'), 'good');
@@ -398,9 +450,31 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     void run();
   }
 
-  return {
+  function resume(h: BattleHandover): void {
+    fight = h.fight;
+    sides = h.sides;
+    styles.clear();
+    names.clear();
+    for (const [k, v] of h.styles) styles.set(k, v);
+    for (const [k, v] of h.names) names.set(k, v);
+    over = false;
+    paused = false;
+    joining = null;
+    world().fights.beginBattle(sides.map((x) => x.ids));
+    log(t('battle.youleave', 'You get away; the fight goes on without you.'), 'info');
+    root.hidden = false;
+    draw();
+    void run();
+  }
+
+  const api: BattleUI = {
     begin,
     get on() { return fight !== null; },
     has: (id) => !!fight?.fighters.some((f) => f.id === id),
+    sideOf: (id) => { const f = fight?.fighters.find((x) => x.id === id); return f ? sides[f.side]?.name ?? null : null; },
+    join: (side) => { joining = side; paused = false; draw(); },
+    onJoin: () => {},
+    resume,
   };
+  return api;
 }

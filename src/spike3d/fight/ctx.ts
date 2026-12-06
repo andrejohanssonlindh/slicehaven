@@ -8,6 +8,8 @@ import type { Rng } from '../../core/rng';
 import type { SpikeWorld } from '../../engine3d/world';
 import type { ConditionSheet } from '../condition';
 import type { SeenHit } from '../outline';
+import type { Style } from '../../core/fightmind';
+import type { BattleSide } from '../../engine3d/world/battles';
 
 /**
  * What the parts of the fight page share (plan B8a, B8g): the fight as the rules have it, what the page knows about
@@ -52,6 +54,11 @@ export interface FightState {
   strike: DamageType | null;
   /** Which side-action list is unfolded (the director: Draw ▸ your sword, your cudgel). */
   open: 'move' | 'draw' | 'pickUp' | null;
+  /**
+   * A battle the hero joined (B8e): everyone else in it, by their own style, and the sides' names (the hero's side is
+   * side 0; `swapped`: the side that was side 0 before, given back when you get away). Null in a duel. `foeId` is then the foe in focus: the one you are fighting, else the nearest.
+   */
+  battle: { styles: Map<string, Style>; sides: BattleSide[]; swapped: number } | null;
 }
 
 /** The panel's elements (`#fight` in `spike3d/index.html`). */
@@ -122,3 +129,6 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 /** Is a spot within so many metres of the hero? */
 export const within = (ctx: FightCtx, p: { x: number; z: number }, m: number): boolean =>
   !!ctx.s.fight && Math.hypot(p.x - ctx.s.fight.fighters[0].x, p.z - ctx.s.fight.fighters[0].z) <= m;
+
+/** The foe in focus (in a duel, the foe): the one the cards, the bubble and the moves are about. */
+export const foeOf = (ctx: FightCtx): Fighter => ctx.s.fight?.fighters.find((f) => f.id === ctx.s.foeId) as Fighter;

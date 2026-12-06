@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Joining a battle (B8e)
+
+- **You can join a battle now.** The battle panel has a button per side (*Join the Reeve's men*). From the next round you fight on that side in the fight panel.
+- **One foe at a time is in focus:** the one you're fighting, or the nearest. Tap a foe to face them; when one falls you face the next.
+- **The others** fight on by their own styles. Their blows play quickly without dice and their walking isn't told, so the log stays about you and the blows that land.
+- A foe facing you who asks to yield asks *you*.
+- **Get away** leaves the battle: it goes on without you, and you can join again.
+- **Try it:** `/spike3d/?map=field`, blow the horn, then *Join the Reeve's men*. Take a weapon first: bare hands against the brigands kill you quickly.
+
 ## 2026-12-06 — Spells in a fight (B9, second slice)
 
 - **The mystic phase**, after the blows, as in the book. Casting is the main action: the aspect's skill plus the flow where you stand, −1D6 with anything in your hands. A failed cast dissipates on the caster right there.

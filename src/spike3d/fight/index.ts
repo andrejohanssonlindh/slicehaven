@@ -4,8 +4,10 @@ import { THINGS } from '../../content/things';
 import { WOUND_TABLES } from '../../content/wounds';
 import type { Dice } from '../../core/chargen/tables';
 import {
-  type Choice, type Fighter, type FightRules, PICKUP_REACH, acceptYield, between, canAct, refuseYield, resolveRound, roleOf, seizeInitiative, startFight,
+  type Choice, type Fight, type Fighter, type FightRules, PICKUP_REACH, acceptYield, between, canAct, meleeFoes, nearestFoe, refuseYield, resolveRound, roleOf, seizeInitiative, startFight, swapSides, withoutFighter,
 } from '../../core/combat';
+import type { BattleHandover } from '../battle';
+import { windStrength } from '../../core/ranged';
 import type { Roll } from '../../core/dice';
 import { LOOK_BONUS } from '../../core/world3d/perceive';
 import type { Injuries } from '../../core/damage';
@@ -19,7 +21,7 @@ import { t } from '../../i18n';
 import { loadSettings } from '../../ui/settings';
 import type { ConditionSheet } from '../condition';
 import { card, moves } from './columns';
-import { type FightCtx, type FightEls, type FightState, within } from './ctx';
+import { type FightCtx, type FightEls, type FightState, foeOf, within } from './ctx';
 import { groundNear, heroFighter, personFighter } from './fighters';
 import { foeStyle } from './others';
 import { aimView, intentBubble, layout, makeTabs, makeTimer, trackBubble } from './picking';
@@ -50,6 +52,12 @@ export interface FightUI {
   tap(thing: string | null, ground: { x: number; z: number } | null): void;
   /** The hero noticed something lying about during the fight (`SpikeWorld.onNotice`): the log says it. */
   noticed(id: string, roll: Roll | null): void;
+  /** The hero joins a battle on this side (B8e; from the battle panel): the fight page plays it from now on. */
+  join(h: BattleHandover, side: number): void;
+  /** In a battle: face this foe (a tap on them). */
+  focus(id: string): void;
+  /** Where a battle goes when the hero gets away from it and it goes on (set by the page). */
+  onLeave: (h: BattleHandover) => void;
 }
 
 /** How the page frames a fight (`main.ts`): its zoom. */
@@ -82,7 +90,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
   const headText = document.createElement('span');
   headText.className = 'txt';
   el.head.appendChild(headText);
-  const s: FightState = { fight: null, foeId: '', busy: false, pending: null, plan: null, roleWhy: 'quicker', seen: {}, armed: null, avail: new Map(), lastMove: null, timer: null, side: null, strike: null, open: null };
+  const s: FightState = { fight: null, foeId: '', busy: false, pending: null, plan: null, roleWhy: 'quicker', seen: {}, armed: null, avail: new Map(), lastMove: null, timer: null, side: null, strike: null, open: null, battle: null };
   const names = new Map<string, string>();
   const nameOf = (id: string) => names.get(id) ?? id;
   /** `?taps=2` or `?taps=1` forces two taps to act, or one (for testing on a computer). */
@@ -116,10 +124,10 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
   el.usCard.addEventListener('click', () => { if (s.fight) condition.open(s.fight.fighters[0].injuries, ctx.vitalityOf(s.fight.fighters[0]), undefined, s.seen.hero); });
   el.themCard.addEventListener('click', () => {
     // Down or dead once it's over: look them over (a Medicine roll where the difficulty hides it; exact if it goes well).
-    const foe = s.fight?.fighters[1];
+    const foe = s.fight ? foeOf(ctx) : undefined;
     if (foe && s.fight!.winner !== null && (foe.injuries.dead || foe.injuries.out)) return void condition.examine(s.foeId, s.seen[s.foeId]);
     // (On normal and hard in words, as the card: what holds them back and why, without the numbers.)
-    if (s.fight && s.fight.fighters[1]) condition.open(s.fight.fighters[1].injuries, ctx.vitalityOf(s.fight.fighters[1]), nameOf(s.foeId), s.seen[s.foeId]);
+    if (s.fight && foeOf(ctx)) condition.open(foeOf(ctx).injuries, ctx.vitalityOf(foeOf(ctx)), nameOf(s.foeId), s.seen[s.foeId]);
   });
 
   /** A tap on the world: plan to go there (free), or to the weapon tapped; in reach of a foe, only breaking off moves you. */
@@ -146,7 +154,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     const fight = s.fight;
     if (!fight) return;
     s.avail = new Map();
-    const me = fight.fighters[0], foe = fight.fighters[1];
+    const me = fight.fighters[0], foe = foeOf(ctx);
     const role = roleOf(fight, 'hero');
     const d = between(fight, 'hero', s.foeId);
     headText.textContent = t('fight.head', 'Round {r} · {d} m · {role}', {
@@ -208,13 +216,22 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     // Choosing anything but accepting their offer to yield refuses it: they fight on.
     if (s.fight.offer) s.fight = refuseYield(s.fight, s.fight.offer);
     // With the upper hand they declared already (`pending`); without it, they choose knowing yours.
-    const theirs = s.pending ?? chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, s.fight.upper === 1 ? mine : undefined, rules);
+    const theirs = s.pending ?? chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, s.fight.upper !== undefined && s.fight.upper !== 0 ? mine : undefined, rules);
     s.pending = null;
     s.plan = null;
     w.markSpot(null);
     w.recentre();
+    // In a battle, everyone else chooses by their own style (B8e).
+    const choices: Record<string, Choice> = { hero: mine, [s.foeId]: theirs };
+    if (s.battle) {
+      rules.wind = windStrength(w.weather.windForce);
+      for (const f of s.fight.fighters) {
+        const st = s.battle.styles.get(f.id);
+        if (f.id !== 'hero' && f.id !== s.foeId && st && canAct(f)) choices[f.id] = chooseFor(s.fight, f.id, st, FIGHT_MINDS, ctx.rng, undefined, rules);
+      }
+    }
     // (The round stops when blades cross, so both choose a tactic in their roles: `midRound`.)
-    const r = resolveRound(s.fight, { hero: mine, [s.foeId]: theirs }, rules, ctx.rng, { pauseOnOpen: true });
+    const r = resolveRound(s.fight, choices, rules, ctx.rng, { pauseOnOpen: true });
     s.fight = r.fight;
     await playback.show(r.log, w);
     for (const f of s.fight.fighters) w.fights.setInjuries(f.id, f.injuries);
@@ -226,7 +243,8 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
         : t('fight.choose.defend', 'You are the defender: choose how to defend.'), 'info');
     }
     // Beaten badly enough, they offer to yield (the director: "some type of plead cutoff").
-    offerYield(style);
+    if (s.battle) battleYields(); else offerYield(style);
+    if (s.battle && !s.fight.midRound) { refocus(); joinLate(); }
     const me = s.fight.fighters[0];
     if (s.fight.winner !== null && s.fight.winner !== 0 && me.injuries.out && !me.injuries.dead) {
       // They won and you are down: they finish it if their style does, else they leave you be.
@@ -236,6 +254,73 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     }
     if (me.injuries.dead) ctx.log(t('fight.youdie', 'You are dead.'), 'bad');
     await beginRound();
+  }
+
+  /**
+   * In a battle (B8e): anyone beaten enough asks to yield. If it's you they face, you may accept it (the Other group);
+   * else the one they face answers by their style, as in a battle you watch.
+   */
+  function battleYields(): void {
+    const fight = s.fight;
+    if (!fight || !s.battle || fight.winner !== null) return;
+    for (const f of fight.fighters) {
+      const st = f.id === s.foeId ? foeStyle(ctx) : s.battle.styles.get(f.id);
+      if (f.id === 'hero' || !st || !canAct(f) || s.fight!.winner !== null || !wantsToYield(s.fight!, f.id, st, FIGHT_MINDS, ctx.rng)) continue;
+      const foe = meleeFoes(s.fight!, f)[0] ?? nearestFoe(s.fight!, f);
+      if (!foe) continue;
+      if (foe.id === 'hero') {
+        if (s.fight!.offer) continue;
+        s.fight = { ...s.fight!, offer: f.id };
+        ctx.log(t('fight.offers', '{who} lowers their weapon and asks to yield.', { who: ctx.Name(f.id) }), 'good');
+      } else if (s.battle.styles.get(foe.id)?.spares ?? true) {
+        const r = acceptYield(s.fight!, f.id, ctx.rng);
+        s.fight = r.fight;
+        for (const l of r.log) if (l.k === 'drop') world().gear.dropAt(l.who, l.item, l.at.x, l.at.z);
+        ctx.log(t('battle.yields', '{who} throws down their weapon and yields; {foe} lets them.', { who: ctx.Name(f.id), foe: ctx.Name(foe.id) }), 'info');
+        for (const l of r.log) if (l.k === 'over') ctx.log(l.winner === 0 ? t('fight.won', 'You have won.') : t('fight.lost', 'You are beaten.'), l.winner === 0 ? 'good' : 'bad');
+      } else {
+        s.fight = refuseYield({ ...s.fight!, offer: f.id }, f.id);
+        ctx.log(t('battle.refused', '{who} asks to yield; {foe} fights on.', { who: ctx.Name(f.id), foe: ctx.Name(foe.id) }), 'info');
+      }
+    }
+  }
+
+  /**
+   * In a battle: the foe in focus is the one you are fighting; free, the one you picked while they still stand, else
+   * the nearest. (They declare what they mean to do when you have the upper hand.)
+   */
+  function refocus(): void {
+    const fight = s.fight;
+    if (!fight || !s.battle) return;
+    const me = fight.fighters[0];
+    const now = fight.fighters.find((f) => f.id === s.foeId);
+    const inMine = meleeFoes(fight, me);
+    const next = inMine.length ? (inMine.some((f) => f.id === s.foeId) ? now : inMine[0]) : now && canAct(now) ? now : nearestFoe(fight, me);
+    if (next && next.id !== s.foeId) setFocus(next.id);
+  }
+
+  function setFocus(id: string): void {
+    s.foeId = id;
+    s.armed = null;
+    if (s.fight && s.fight.upper === 0 && !s.busy) s.pending = chooseFor(s.fight, id, foeStyle(ctx), FIGHT_MINDS, ctx.rng, undefined, rules);
+    else s.pending = null;
+    ctx.log(t('fight.facing', 'You face {who}.', { who: ctx.Name(id) }), 'info');
+  }
+
+  /** In a battle: those of its bands who came up since join it on their side (as when you watch). */
+  function joinLate(): void {
+    const w = world(), fight = s.fight;
+    if (!fight || !s.battle) return;
+    for (const { id, side } of w.battles.latecomers(s.battle.sides, new Set(fight.fighters.map((f) => f.id)))) {
+      const at = w.fights.fighterAt(id), p = w.talking.talkPerson(id);
+      if (!at || !p) continue;
+      w.fights.joinBattle(id, side);
+      names.set(id, p.name);
+      s.battle.styles.set(id, styleFor(p.tags, p.fights));
+      fight.fighters.push({ ...personFighter(w, id, w.acting.sheetOf(id), at), side });
+      s.battle.sides[side] = { ...s.battle.sides[side], ids: [...s.battle.sides[side].ids, id] };
+      ctx.log(t('battle.arrives', '{who} comes up and joins {band}.', { who: p.name, band: s.battle.sides[side].name }), 'info');
+    }
   }
 
   /** If the foe is beaten enough, they offer to yield: the choices then lead with accepting it. */
@@ -249,10 +334,12 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
   async function accept(): Promise<void> {
     if (!s.fight || s.busy) return;
     s.busy = true;
-    const r = acceptYield(s.fight, s.foeId, ctx.rng);
+    const who = s.fight.offer ?? s.foeId;
+    const r = acceptYield(s.fight, who, ctx.rng);
     s.fight = r.fight;
     await playback.show(r.log, world());
-    ctx.log(t('fight.accepted', 'You let {who} yield.', { who: ctx.Name(s.foeId) }), 'info');
+    ctx.log(t('fight.accepted', 'You let {who} yield.', { who: ctx.Name(who) }), 'info');
+    if (s.battle) refocus();
     save();
     s.busy = false;
     refresh();
@@ -290,9 +377,40 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
   /** The fight is over (OK, or got away): the world goes on. Fatigue comes back with time; the knocked out lie there till then. */
   function end(): void {
     const w = world();
-    if (s.fight) for (const f of s.fight.fighters) w.fights.setInjuries(f.id, { ...f.injuries, short: [], shockDue: false, blinded: false });
+    const battle = s.battle;
+    s.battle = null;
+    // Got away from a battle still going: it goes on without you (the battle panel takes it back).
+    if (battle && s.fight && s.fight.winner === null) {
+      w.fights.setInjuries('hero', { ...s.fight.fighters[0].injuries, short: [], shockDue: false, blinded: false });
+      w.figures.motions.delete('hero');
+      const h = handBack(s.fight, battle);
+      s.fight = null;
+      close();
+      api.onLeave(h);
+      return;
+    }
+    if (s.fight) for (const f of s.fight.fighters) {
+      w.fights.setInjuries(f.id, { ...f.injuries, short: [], shockDue: false, blinded: false });
+      if (battle && f.yielded && f.id !== 'hero') w.battles.yielded.add(f.id);
+    }
     w.fights.endFight();
     s.fight = null;
+    close();
+  }
+
+  /** The battle as it stands, without the hero, to go on in the battle panel. */
+  function handBack(fight: Fight, battle: NonNullable<FightState['battle']>): BattleHandover {
+    // (The sides as they were numbered before you joined.)
+    const swap = (n: number) => (n === battle.swapped ? 0 : n === 0 ? battle.swapped : n);
+    return {
+      fight: swapSides(withoutFighter(fight, 'hero'), battle.swapped), styles: battle.styles,
+      names: new Map([...names].filter(([k]) => k !== 'hero')), sides: battle.sides.map((_, i) => battle.sides[swap(i)]),
+    };
+  }
+
+  /** The panel closes and the world goes on. */
+  function close(): void {
+    const w = world();
     s.plan = null;
     w.markSpot(null);
     root.hidden = true;
@@ -302,6 +420,47 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     onView(false);
     document.body.classList.remove('fighting');
     save();
+  }
+
+  /** The panel opens on a fight just begun (a duel, or a battle joined). */
+  function open(): void {
+    playback.reset();
+    root.hidden = false;
+    el.back.hidden = false;
+    Object.assign(s, { roleWhy: 'quicker', seen: {}, armed: null, lastMove: null, timer: null, side: null, open: null, pending: null });
+    onView(true);
+    // (The page's top bar and the numbers overlay give way on a phone: `body.fighting` in the styles.)
+    document.body.classList.add('fighting');
+    tabs.reset();
+    requestAnimationFrame(() => trackBubble(ctx));
+  }
+
+  /**
+   * Join a battle going on (B8e), on side `side`: you fight on its side, everyone else as before by their own style.
+   * The sides are numbered afresh so that yours is side 0, as in a duel.
+   */
+  function join(h: BattleHandover, side: number): void {
+    const w = world();
+    const me = w.fights.fighterAt('hero');
+    if (s.fight || !me) return api.onLeave(h);
+    const swap = (n: number) => (n === side ? 0 : n === 0 ? side : n);
+    const sides = h.sides.map((_, i) => h.sides[swap(i)]);
+    const swapped = swapSides(h.fight, side);
+    s.fight = { ...swapped, fighters: [heroFighter(w, hero, me), ...swapped.fighters] };
+    s.battle = { styles: h.styles, sides, swapped: side };
+    names.clear();
+    for (const [k, v] of h.names) names.set(k, v);
+    names.set('hero', t('fight.youobj', 'you'));
+    w.fights.watching = false;
+    w.fights.beginBattle(sides.map((x, i) => (i === 0 ? ['hero', ...x.ids] : x.ids)));
+    w.follow = true;
+    w.fights.faceFight();
+    const foe = nearestFoe(s.fight, s.fight.fighters[0]);
+    s.foeId = foe?.id ?? '';
+    open();
+    ctx.log(t('fight.joins', 'You join {side} against {other}.', { side: sides[0].name, other: sides.slice(1).map((x) => x.name).join(', ') }), 'info');
+    if (foe) ctx.log(t('fight.facing', 'You face {who}.', { who: ctx.Name(foe.id) }), 'info');
+    void beginRound();
   }
 
   function start(foe: string): void {
@@ -319,15 +478,8 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     const a = personFighter(w, foe, w.acting.sheetOf(foe), them);
     s.fight = startFight([heroFighter(w, hero, me), a]);
     s.fight.ground = groundNear(w, (me.x + them.x) / 2, (me.z + them.z) / 2);
-    playback.reset();
-    root.hidden = false;
-    el.back.hidden = false;
-    Object.assign(s, { roleWhy: 'quicker', seen: {}, armed: null, lastMove: null, timer: null, side: null, open: null });
-    onView(true);
-    // (The page's top bar and the numbers overlay give way on a phone: `body.fighting` in the styles.)
-    document.body.classList.add('fighting');
-    tabs.reset();
-    requestAnimationFrame(() => trackBubble(ctx));
+    s.battle = null;
+    open();
     // Lying senseless (after a fight, or found so): nothing to fight; the killing stroke, or OK to leave them be.
     if (senseless) {
       s.fight.winner = 0;
@@ -347,10 +499,18 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     void beginRound();
   }
 
-  return {
+  const api: FightUI = {
     start,
     tap,
     noticed,
+    join,
+    focus(id) {
+      const f = s.fight?.fighters.find((x) => x.id === id);
+      if (!s.fight || !s.battle || s.busy || !f || f.side === 0 || !canAct(f) || id === s.foeId) return;
+      setFocus(id);
+      refresh();
+    },
+    onLeave: () => {},
     get on() {
       return s.fight !== null;
     },
@@ -371,4 +531,5 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
       el.usMoves.appendChild(b);
     },
   };
+  return api;
 }

@@ -8,7 +8,7 @@ import { totalFatigue } from '../../core/damage';
 import { t } from '../../i18n';
 import { fatigueShare, fatigueWord, harmBits } from '../condition';
 import { bodyOutline } from '../outline';
-import { type FightCtx, type Go, cap, press } from './ctx';
+import { type FightCtx, type Go, cap, foeOf, press } from './ctx';
 import { afterSide, otherMoves, sideEntries, sideWhy, withSide } from './others';
 import { ATTACKS, DEFENCES, STRIKES, WAYS, intentOf } from './words';
 
@@ -66,7 +66,7 @@ export function cards(ctx: FightCtx): void {
   const fight = ctx.s.fight;
   if (!fight) return;
   card(ctx, ctx.el.usCard, fight.fighters[0], t('fight.You', 'You'), true);
-  if (fight.fighters[1]) card(ctx, ctx.el.themCard, fight.fighters[1], ctx.Name(ctx.s.foeId), false);
+  if (foeOf(ctx)) card(ctx, ctx.el.themCard, foeOf(ctx), ctx.Name(ctx.s.foeId), false);
 }
 
 /**
@@ -92,7 +92,7 @@ export function offWhy(ctx: FightCtx, f: Fighter, group: 'attack' | 'defend', mi
 }
 
 /** The other side's fighter (the duel's two). */
-const otherOf = (ctx: FightCtx, f: Fighter): Fighter | undefined => ctx.s.fight?.fighters.find((o) => o.side !== f.side);
+const otherOf = (ctx: FightCtx, f: Fighter): Fighter | undefined => (f.id === 'hero' ? foeOf(ctx) : ctx.s.fight?.fighters[0]);
 
 /** Why someone free with a ranged weapon can't shoot this round, or null if they can. */
 function shootWhy(ctx: FightCtx, f: Fighter, mine: boolean): string | null {

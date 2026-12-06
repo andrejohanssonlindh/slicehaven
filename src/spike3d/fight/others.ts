@@ -8,7 +8,7 @@ import {
 } from '../../core/combat';
 import type { Style } from '../../core/fightmind';
 import { t } from '../../i18n';
-import { type FightCtx, type Go, within } from './ctx';
+import { type FightCtx, type Go, foeOf, within } from './ctx';
 import { units } from './fighters';
 
 /**
@@ -94,7 +94,7 @@ export function sideEntries(ctx: FightCtx): SideEntry[] {
   const { fight, foeId, plan } = ctx.s;
   const spotted = { has: (id: string) => ctx.world().senses.hasNoticed(id) };
   if (!fight) return [];
-  const me = fight.fighters[0], foe = fight.fighters[1];
+  const me = fight.fighters[0], foe = foeOf(ctx);
   const free = roleOf(fight, 'hero') === 'free';
   const out: SideEntry[] = [];
 
@@ -172,7 +172,7 @@ function goTo(ctx: FightCtx, p: { x: number; z: number; item?: string }): Move[]
 export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: Go }): Move[] {
   const { fight, foeId } = ctx.s;
   if (!fight) return [];
-  const me = fight.fighters[0], foe = fight.fighters[1];
+  const me = fight.fighters[0], foe = foeOf(ctx);
   const out: Move[] = [];
   if (me.injuries.dead) return [{ key: 'newgame', label: t('fight.newgame', 'New game'), go: done.newGame }];
   if (fight.winner !== null) {
@@ -186,6 +186,7 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
   if (!canAct(me)) return [{ key: 'wait', label: t('fight.wait', 'Lie still…'), go: () => ctx.play({}) }];
   // They offered to yield: accept, or choose anything else and fight on.
   if (fight.offer === foeId) out.push({ key: 'accept', label: t('fight.accept', 'Accept their surrender'), go: done.accept });
+  else if (fight.offer && ctx.s.battle) out.push({ key: 'accept', label: t('fight.acceptwho', 'Let {who} yield', { who: ctx.Name(fight.offer) }), go: done.accept });
   const role = roleOf(fight, 'hero');
   out.push(...spells(ctx, role === 'defender'));
   out.push(demand(ctx, role === 'defender'));
@@ -207,7 +208,7 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
  */
 function spells(ctx: FightCtx, defending: boolean): Move[] {
   const fight = ctx.s.fight!;
-  const me = fight.fighters[0], foe = fight.fighters[1];
+  const me = fight.fighters[0], foe = foeOf(ctx);
   return (me.spells ?? []).flatMap((id) => {
     const s = SPELLS[id];
     if (!s?.fight) return [];

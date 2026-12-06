@@ -420,6 +420,10 @@ body.fighting #stats { display: none; }
 #battle .side span.yielded { font-style: italic; opacity: 0.6; }
 #battle .ctl { display: flex; gap: 6px; padding: 4px 8px; }
 #battle .ctl button { flex: 1; min-height: 36px; font-size: 13px; padding: 0 6px; }
+#battle .join { display: flex; gap: 6px; padding: 0 8px 4px; }
+#battle .join[hidden] { display: none; }
+#battle .join button { flex: 1; min-height: 36px; font-size: 12px; padding: 0 6px; }
+#battle .join button:disabled { opacity: 0.5; }
 #battle .log { flex: 1; min-height: 3em; overflow-y: auto; padding: 0 10px 6px; font-size: 12px; line-height: 1.35; }
 #battle .log p { margin: 1px 0; }
 #battle .log p.hit { color: #f0b090; }

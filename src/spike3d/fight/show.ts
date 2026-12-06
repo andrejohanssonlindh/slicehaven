@@ -108,8 +108,14 @@ export function makePlayback(ctx: FightCtx): Playback {
   };
 
   /** Show rolls, throwing only the hero's (`mine[i]`); the others are written beside them. */
+  /**
+   * In a battle you joined (B8e), what others do among themselves plays quickly, without dice (only what touches you
+   * is rolled out): `aside` is set line by line.
+   */
+  let aside = false;
+  const quick = (): boolean => ctx.fast() || aside;
   const reveal = (rolls: Roll[], mine: boolean[], notes: string[] = []): Promise<void> => {
-    if (ctx.fast()) {
+    if (quick()) {
       stash.push(...rolls);
       return Promise.resolve();
     }
@@ -137,7 +143,8 @@ export function makePlayback(ctx: FightCtx): Playback {
 
   /** Wait until the fighters have walked where the round sent them (or a while, at most). */
   async function settle(w: SpikeWorld): Promise<void> {
-    for (let k = 0; k < 60 && (w.fights.fighterMoving('hero') || w.fights.fighterMoving(ctx.s.foeId)); k++) await sleep(100);
+    const ids = ctx.s.fight?.fighters.map((f) => f.id) ?? ['hero'];
+    for (let k = 0; k < 60 && ids.some((id) => w.fights.fighterMoving(id)); k++) await sleep(100);
   }
 
   /**
@@ -223,7 +230,7 @@ export function makePlayback(ctx: FightCtx): Playback {
    */
   async function showAttack(l: Attack | Shot): Promise<void> {
     const lv = ctx.level();
-    const dice = !ctx.fast();
+    const dice = !quick();
     const atkMine = l.who === 'hero', defMine = l.target === 'hero';
     const openPools = (id: string) => id === 'hero' || lv.foeExact;
     const shot = l.k === 'shot';
@@ -263,7 +270,7 @@ export function makePlayback(ctx: FightCtx): Playback {
   /** What a hit did, step by step: where it lands, the damage less armour, a serious wound (a blow, a shot, a spell). */
   async function showLanding(l: Landing): Promise<void> {
     if (!l.hit || !l.result || !l.damage) return;
-    const dice = !ctx.fast();
+    const dice = !quick();
     const atkMine = l.who === 'hero', defMine = l.target === 'hero';
 
     // 2. Where it lands.
@@ -363,12 +370,20 @@ export function makePlayback(ctx: FightCtx): Playback {
     return [band, `${l.need.metres.toFixed(0)} m`, ...mods].join(', ');
   }
 
+  /** Does this line of the round touch the hero (theirs, at them, or a sub-fight they are in)? */
+  function touchesHero(l: LogLine): boolean {
+    const x = l as { who?: string; target?: string; ids?: string[]; foe?: string };
+    if (l.k === 'over' || l.k === 'end' && x.who === 'hero') return true;
+    return x.who === 'hero' || x.target === 'hero' || x.foe === 'hero' || !!x.ids?.includes('hero') || (!x.who && !x.ids);
+  }
+
   /** Show a round: moves walked, each blow step by step, things dropped and picked up, who went down. */
   async function show(lines: LogLine[], w: SpikeWorld): Promise<void> {
     const fight = () => ctx.s.fight!;
     const foeId = ctx.s.foeId;
     goingDown = new Set(lines.flatMap((l) => (l.k === 'end' && (l.end.injuries.out || l.end.injuries.dead) ? [l.who] : [])));
     for (const l of lines) {
+      aside = !!ctx.s.battle && !touchesHero(l);
       switch (l.k) {
         case 'move': {
           w.fights.moveFighter(l.who, l.to.x, l.to.z);
@@ -380,7 +395,8 @@ export function makePlayback(ctx: FightCtx): Playback {
             : l.ran ? of(l.who, ['fight.ran.you', 'You run {m} m.'], ['fight.ran', '{who} runs {m} m.'], m)
               : l.ran === false ? of(l.who, ['fight.ranfail.you', 'You stumble and only walk {m} m.'], ['fight.ranfail', '{who} stumbles and only walks {m} m.'], m)
                 : of(l.who, ['fight.walked.you', 'You walk {m} m.'], ['fight.walked', '{who} walks {m} m.'], m);
-          log(`${line.replace(/\.$/, '')}${roll}.`, l.who === 'hero' ? 'you' : 'they');
+          // (In a battle, others' walking is seen, not told.)
+          if (!aside) log(`${line.replace(/\.$/, '')}${roll}.`, l.who === 'hero' ? 'you' : 'they');
           break;
         }
         case 'race': {
@@ -410,9 +426,16 @@ export function makePlayback(ctx: FightCtx): Playback {
           if (l.rolls.length) await reveal(l.rolls.map((r, i) => ({ ...r, label: `${ctx.Name(ids[i] ?? '')}: ${rollableName('attr:Reaktion')}` })), ids.map((id) => id === 'hero'));
           ctx.s.roleWhy = 'quicker';
           const nums = saidAll(l.rolls, ids, rollableName('attr:Reaktion'));
+          if (l.ids && !l.ids.includes('hero')) { log(t('fight.othersmeet', '{a} and {b} cross blades.', { a: ctx.Name(l.ids[0]), b: ctx.Name(l.ids[1]) }), 'info'); break; }
           log(`${of(l.attacker === 0 ? 'hero' : foeId, ['fight.opens.you', 'Blades cross. You are quicker and attack'], ['fight.opens', 'Blades cross. {who} is quicker and attacks'])}${nums}.`, 'info');
           break;
         }
+        case 'join':
+          log(of(l.who, ['fight.join.you', 'You join in against {foe}.'], ['fight.join', '{who} joins in against {foe}.'], { foe: ctx.nameOf(l.foe) }), 'info');
+          break;
+        case 'split':
+          log(of(l.who, ['fight.split.you', 'You draw {foe} off.'], ['fight.split', '{who} draws {foe} off.'], { foe: ctx.nameOf(l.foe) }), 'info');
+          break;
         case 'attack':
         case 'shot':
           await settle(w);
@@ -422,9 +445,11 @@ export function makePlayback(ctx: FightCtx): Playback {
           await showCast(l);
           break;
         case 'aim':
+          if (aside) break;
           log(of(l.who, ['fight.aim.you', 'You take aim.'], ['fight.aims', '{who} takes aim.']), l.who === 'hero' ? 'you' : 'they');
           break;
         case 'load': {
+          if (aside && l.ok !== false) break;
           const roll = l.roll ? said(l.roll, l.who, 'Reload') : '';
           if (l.roll) await reveal([{ ...l.roll, label: t('fight.reloadroll', '{who}: reload', { who: ctx.Name(l.who) }) }], [l.who === 'hero']);
           const text = !l.roll ? of(l.who, ['fight.nock.you', 'You nock an arrow'], ['fight.nocks', '{who} nocks an arrow'])
@@ -444,6 +469,7 @@ export function makePlayback(ctx: FightCtx): Playback {
           log(of(l.who, ['fight.retreats.you', 'You break off and step back.'], ['fight.retreats', '{who} breaks off and steps back.']), 'info');
           break;
         case 'roles': {
+          if (l.ids && !l.ids.includes('hero')) break;
           ctx.s.roleWhy = 'won';
           // Why the attack changed hands (the director: a careful defence won it back and nothing said so).
           const why = l.why === 'careful' ? t('fight.turns.careful', ' (a careful defence that held by 10 or more: 2 advantages)')
@@ -503,11 +529,11 @@ export function makePlayback(ctx: FightCtx): Playback {
         case 'mercy':
           await settle(w);
           w.figures.play(l.who, 'finish');
-          if (ctx.fast()) await sleep(1300);
+          if (quick()) await sleep(1300);
           log(of(l.who, ['fight.mercy.you', 'You give {target} the killing stroke.'], ['fight.mercy', '{who} gives {target} the killing stroke.'], { target: ctx.nameOf(l.target) }), l.who === 'hero' ? 'good' : 'bad');
           break;
         case 'over':
-          log(l.winner === 0 ? t('fight.won', 'You have won.') : l.winner === 1 ? t('fight.lost', 'You are beaten.') : t('fight.nobody', 'No one is left standing.'), l.winner === 0 ? 'good' : 'bad');
+          log(l.winner === 0 ? t('fight.won', 'You have won.') : l.winner >= 1 ? t('fight.lost', 'You are beaten.') : t('fight.nobody', 'No one is left standing.'), l.winner === 0 ? 'good' : 'bad');
           break;
       }
       // Injuries show on the bodies and the cards as they happen (lying down when out).
@@ -517,6 +543,7 @@ export function makePlayback(ctx: FightCtx): Playback {
       }
       flushRolls();
     }
+    aside = false;
     await settle(w);
   }
 

@@ -438,6 +438,29 @@ export interface RoundResult {
 }
 
 /** Start a fight; nobody is in a melee yet (it opens when two foes stand within reach). */
+/**
+ * The fight with side `a` and side 0 trading numbers (B8e: a player joining a battle fights as side 0, as in a duel);
+ * done again, it gives the old numbering back. Pending offers and the round's upper hand are cleared.
+ */
+export function swapSides(fight: Fight, a: number): Fight {
+  const sw = (n: number) => (n === a ? 0 : n === 0 ? a : n);
+  return {
+    ...fight,
+    fighters: fight.fighters.map((f) => ({ ...f, side: sw(f.side) })),
+    melees: fight.melees.map((m) => ({ ...m, attacker: sw(m.attacker) })),
+    winner: fight.winner === null ? null : sw(fight.winner),
+    offer: undefined, midRound: undefined, upper: undefined,
+  };
+}
+
+/** The fight without this fighter (they got away): out of their sub-fight, which closes if no foes are left in it. */
+export function withoutFighter(fight: Fight, id: string): Fight {
+  const fighters = fight.fighters.filter((f) => f.id !== id);
+  const sideOf = (x: string) => fighters.find((f) => f.id === x)?.side;
+  const melees = fight.melees.map((m) => ({ ...m, ids: m.ids.filter((x) => x !== id) })).filter((m) => new Set(m.ids.map(sideOf)).size > 1);
+  return { ...fight, fighters, melees, offer: fight.offer === id ? undefined : fight.offer };
+}
+
 export function startFight(fighters: Fighter[]): Fight {
   return { round: 1, fighters: structuredClone(fighters), melees: [], ground: [], winner: null };
 }

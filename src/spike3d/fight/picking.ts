@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import { loadSettings } from '../../ui/settings';
 import { offWhy, litKey } from './columns';
 import { sideWhy } from './others';
-import { type FightCtx, cap } from './ctx';
+import { type FightCtx, cap, foeOf } from './ctx';
 import { ATTACKS, DEFENCES, WAYS } from './words';
 
 /**
@@ -50,7 +50,7 @@ export function aimView(ctx: FightCtx): void {
   const width = WIDE.matches ? them.left - us.right : c.width;
   const height = WIDE.matches ? m.top - c.top : m.top - Math.max(us.bottom, c.top);
   const fight = ctx.s.fight;
-  const a = fight.fighters[0], b = fight.fighters[1];
+  const a = fight.fighters[0], b = foeOf(ctx);
   if (a && b) ctx.fitView(Math.hypot(a.x - b.x, a.z - b.z) + FIT_ROOM, width, height);
 }
 
@@ -111,8 +111,8 @@ export function makeTabs(ctx: FightCtx): { draw(): void; reset(): void; show(tab
 export function intentBubble(ctx: FightCtx): void {
   const { fight, pending } = ctx.s;
   const el = ctx.el.intent;
-  if (!fight || !fight.fighters[1] || fight.winner !== null || !canAct(fight.fighters[1])) return void (el.hidden = true);
-  const foe = fight.fighters[1], me = fight.fighters[0];
+  if (!fight || !foeOf(ctx) || fight.winner !== null || !canAct(foeOf(ctx))) return void (el.hidden = true);
+  const foe = foeOf(ctx), me = fight.fighters[0];
   el.hidden = false;
   el.classList.toggle('unknown', !pending);
   if (!pending) return void (el.textContent = '?');
@@ -130,7 +130,7 @@ export function intentBubble(ctx: FightCtx): void {
 export function trackBubble(ctx: FightCtx): void {
   const fight = ctx.s.fight;
   if (!fight || ctx.el.root.hidden) return;
-  const at = fight.fighters[1] ? ctx.world().figures.screenOf(fight.fighters[1].id) : null;
+  const at = foeOf(ctx) ? ctx.world().figures.screenOf(foeOf(ctx).id) : null;
   if (at && !ctx.el.intent.hidden) {
     ctx.el.intent.style.left = `${at.x * 100}%`;
     ctx.el.intent.style.top = `${at.y * 100}%`;
@@ -163,7 +163,7 @@ export function makeTimer(ctx: FightCtx): { draw(): void } {
       el.hidden = true;
       return;
     }
-    const me = fight.fighters[0], foe = fight.fighters[1];
+    const me = fight.fighters[0], foe = foeOf(ctx);
     const key = `${fight.round}:${fight.midRound ?? ''}:${roleOf(fight, 'hero')}`;
     if (s.timer?.key !== key) {
       s.timer = { key, until: performance.now() + secs * 1000, total: secs * 1000 };

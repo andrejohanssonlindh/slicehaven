@@ -542,7 +542,9 @@ function bindInput(): void {
         const nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
         const slack = { x: TAP_SLACK / (r.width / 2), y: TAP_SLACK / (r.height / 2) };
         const hit = world.acting.tapped(nx, ny, slack);
-        fight.tap(hit && typeof hit === 'object' && !('person' in hit) ? hit.id : null, world.groundAt(nx, ny));
+        // (In a battle you joined, a tap on a foe faces them.)
+        if (hit && typeof hit === 'object' && 'person' in hit) fight.focus(hit.person);
+        else fight.tap(hit && typeof hit === 'object' ? hit.id : null, world.groundAt(nx, ny));
         down = null;
         return;
       }
@@ -559,7 +561,7 @@ function bindInput(): void {
       const slack = { x: TAP_SLACK / (r.width / 2), y: TAP_SLACK / (r.height / 2) };
       const hit = e.shiftKey ? null : world.acting.tapped(nx, ny, slack);
       if (hit && typeof hit === 'object' && 'person' in hit && battle.has(hit.person)) {
-        notify(t('spike.inbattle', 'They are fighting.'));
+        notify(t('spike.inbattle', 'They are fighting for {side}. Join a side from the battle panel.', { side: battle.sideOf(hit.person) ?? '' }));
         down = null;
         return;
       }
@@ -761,6 +763,9 @@ setTimeout(() => {
   };
   // One band saw another (B8c): a battle starts; the hero watches.
   world.battles.onBattle = (sides) => battle.begin(sides);
+  // Joining a battle (B8e): the fight page takes it over; getting away hands it back.
+  battle.onJoin = (h, side) => fight.join(h, side);
+  fight.onLeave = (h) => battle.resume(h);
   world.senses.onSightRoll = (who, roll, sight) => {
     if (who !== 'hero' || loadSettings().difficulty !== 'easy') return;
     void showRolls([{ ...roll, label: t('spike.sight', 'Sight') }]).then(() => {
