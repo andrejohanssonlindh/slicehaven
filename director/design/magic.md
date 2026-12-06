@@ -1,6 +1,6 @@
-# Magic (plan B9): a proposal
+# Magic (plan B9)
 
-*2026-11-17. B9 was agreed as next after effects (2026-11-10). This page is the foundation, **not built yet**: it waits for your answer to [Q53](../questions.md). The rules are in our own words, from the base book's chapter on mysticism; nothing is copied. Earlier notes: [filaments](magic-filaments.md) (the field we have), [magic on the map](magic-on-map.md) (ideas per mystic skill).*
+*2026-11-17. B9 was agreed as next after effects (2026-11-10). Agreed (Q53 A) 2026-12-06; **the first slice is built**, see [As built](#as-built-first-slice-2026-12-06) at the end. The rules are in our own words, from the base book's chapter on mysticism; nothing is copied. Earlier notes: [filaments](magic-filaments.md) (the field we have), [magic on the map](magic-on-map.md) (ideas per mystic skill).*
 
 ## What the rules ask of a caster
 - **Being reshaped** (a base value in *Sensing*): only they feel the flow at all, and only they can learn magic.
@@ -32,3 +32,44 @@ Not in the first slice: prayers (channelling), rituals, improvising, other aspec
 ## Your vision, checked
 - *"Start very basic: no magic, later in the campaign new kinds unlock new characters"* (2026-10-25 notes). The engine can have magic while the **campaign** keeps it rare: the shepherd has none; only those reshaped can learn it; the first village might have one hedge witch. Unlocking comes with story (parked).
 - *"Magic requires combat"* (2026-11-02 notes): fights, damage, wounds and effects are now built.
+
+## As built (first slice, 2026-12-06)
+**Try it:**
+- **The hedge witch** lives in the herbalist's house in the Hamlet (`/spike3d/?map=hamlet`). At dawn she lights her hearth with *Kindle*: no flint.
+- **Cast yourself:** make a character in the creator with **Sensing**, **Pyrotropy** and a mystery. In the Mysticism step, pick **The hearth-fire** from the list. Then in the 3D world:
+  - tap a cold hearth or torch: **Kindle**;
+  - tap something that burns within 10 m: **Call a flame**, or **Quell the flames** if it already burns;
+  - tap where you stand: **Feel the flow of fire**.
+  - The *You* sheet lists your spells.
+
+**The rules as built:**
+- **Who can cast:** only someone reshaped (Sensing above zero) is offered spells at all, and only the spells of the mysteries they learned (the creator's learned mystery names, matched to ours by name).
+- **The roll:** the aspect's skill, plus the flow of that aspect where the caster stands (from the filament field: very weak −2D6 … extreme +3D6), against the spell's difficulty. Being wet takes 1D6 off fire spells. Where the flow is dead, nothing can be cast.
+- **A failed cast dissipates:** its strength is 20 at a normal flow (10 very weak … 35 extreme). A Harmonizing roll (at least 1D6) comes off. What is left picks a row in its band (`content/magic/dissipation.ts`: our own general table, leaning to fire):
+  - mild: dazed, a point of fatigue, stinging pain;
+  - troublesome: staggering, or your sleeves catch fire;
+  - dangerous: a burst of flame that sets what stands within 2 m alight;
+  - crippling: everything within 4 m catches.
+  The log says the sum.
+- **The spells** (ours, one mystery, *The hearth-fire*):
+  - *Kindle*: easy (6), at a touch;
+  - *Call a flame*: tricky (10), in sight within 10 m; once it takes, it burns by B7's rules;
+  - *Quell a flame*: tricky (10), in sight within 10 m.
+  Setting someone's thing alight by magic is harm done to them, as with flint.
+- **Feel the flow:** a Sensing roll (easy). Done, the fire map is shown round you for a minute, plus half a minute per advantage.
+
+**Where it lives** (the pattern: casting is an action):
+- the rules: `core/magic.ts`;
+- a spell becomes a verb through `spellVerb` in `core/world3d/actions.ts`, with offers `spell:<id>`;
+- spells and mysteries: `content/magic/`;
+- the gates `reshaped` and `in-sight`: `content/actions/gates/magic.ts`;
+- the map's people know spells from their sheet's `mysteries`; `tendfire` tries *Kindle* first.
+
+**Not yet:**
+- Advantages don't make a spell bigger yet.
+- No spells in a fight.
+- No fading.
+- Being seen casting isn't noticed.
+- Sensing shows only fire.
+- No other aspects, prayers or rituals.
+- **The field's fire falls off steeply:** 2 m from a lit hearth the flow is already very weak (the field's reach is 1.7 m). The proposal said "normal with a hearth lit in the room". That's for Q56.

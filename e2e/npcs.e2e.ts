@@ -33,7 +33,7 @@ describe('npcs page', () => {
     await page.screenshot({ path: `${OUT}npcs-cast.png`, fullPage: true });
     await page.reload();
     await page.waitForSelector('.cast button');
-    await page.locator('.cast button', { hasText: 'keeper' }).click();
+    await page.locator('.cast button', { hasText: /^keeper/ }).click();
     expect(await page.locator('.sheet').textContent()).toBe(first);
     expect(errors).toEqual([]);
   });

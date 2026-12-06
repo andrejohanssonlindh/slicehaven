@@ -14,6 +14,8 @@ export class Filaments {
   /** Which aspect the heat map shows, if any. */
   private aspect: AspectId | null = null;
   private heatT = 0;
+  /** Seconds left of a flow felt (plan B9: Feel the flow); when it runs out, the map hides it again. */
+  private sensed = 0;
 
   constructor(private readonly w: SpikeWorld) {}
 
@@ -33,6 +35,12 @@ export class Filaments {
       else if (!a) w.housing.dropFloorHeat(hs);
     }
     this.heatT = 0;
+  }
+
+  /** A flow felt (plan B9): show this aspect round the hero for some seconds, then hide it. */
+  sense(a: AspectId, seconds: number): void {
+    this.sensed = seconds;
+    this.showFilaments(a);
   }
 
   get shownAspect(): AspectId | null {
@@ -60,6 +68,10 @@ export class Filaments {
   /** Twice a second: tell the field what the weather and the living are doing now, and repaint the heat map. */
   step(dt: number): void {
     const w = this.w;
+    if (this.sensed > 0) {
+      this.sensed -= dt;
+      if (this.sensed <= 0) this.showFilaments(null);
+    }
     this.heatT -= dt;
     if (this.heatT > 0) return;
     this.heatT = 0.5;

@@ -60,6 +60,8 @@ export interface SheetDef {
   gifts?: Record<string, number>;
   /** A people's gifts that are rules rather than skills ("Claws & tusks"), by their English name, for the rules to read later. */
   rules?: string[];
+  /** The mysteries they have learned (plan B9, `content/magic/mysteries/`): every one down the chain. */
+  mysteries?: string[];
   /**
    * Basic skills (dice units): what everyone has without training, as a new character in the creator does (base 1,
    * 2D6). A later kind in the chain changes or (with 0) takes one away: dwarves don't ride, nor swim.
@@ -78,6 +80,7 @@ export interface MergedSheet {
   gear: Record<string, string[]>;
   gifts: Record<string, number>;
   rules: string[];
+  mysteries: string[];
   basics: Record<string, number>;
   load: number;
 }
@@ -95,6 +98,7 @@ export function mergeSheets(layers: readonly (SheetDef | undefined)[]): MergedSh
   const gear: Record<string, string[]> = {};
   const gifts: Record<string, number> = {};
   const rules: string[] = [];
+  const mysteries: string[] = [];
   const basics: Record<string, number> = {};
   let load = 0;
   for (const s of layers) {
@@ -107,6 +111,7 @@ export function mergeSheets(layers: readonly (SheetDef | undefined)[]): MergedSh
     Object.assign(gear, s.gear);
     for (const [k, v] of Object.entries(s.gifts ?? {})) gifts[k] = Math.max(gifts[k] ?? 0, v);
     for (const r of s.rules ?? []) if (!rules.includes(r)) rules.push(r);
+    for (const m of s.mysteries ?? []) if (!mysteries.includes(m)) mysteries.push(m);
     Object.assign(basics, s.basics);
     load += s.load ?? 0;
   }
@@ -115,7 +120,7 @@ export function mergeSheets(layers: readonly (SheetDef | undefined)[]): MergedSh
   for (const k of Object.keys(basics)) if (basics[k] <= 0) delete basics[k];
   // A gift is fixed: it is not also a skill that rolls with the level.
   for (const k of Object.keys(gifts)) delete skills[k];
-  return { attrs, skills, knacks: knacks.filter((k) => !skills[k] && !gifts[k]), knackCount, gear, gifts, rules, basics, load };
+  return { attrs, skills, knacks: knacks.filter((k) => !skills[k] && !gifts[k]), knackCount, gear, gifts, rules, mysteries, basics, load };
 }
 
 /** The level a lean puts a skill at, for a person of a level: main at it, side a step below (never under novice). */
@@ -135,6 +140,7 @@ export interface SheetSpan {
   /** Fixed, the same for everyone of the kind (dice units). */
   gifts: Record<string, number>;
   rules: string[];
+  mysteries: string[];
   basics: Record<string, number>;
   load: number;
 }
@@ -153,7 +159,7 @@ export function sheetSpan(m: MergedSheet, level: PersonLevel): SheetSpan {
   const kl = skillLevel('side', level);
   return {
     level, attrs, skills, knacks: { ids: m.knacks, count: Math.min(m.knackCount, m.knacks.length), level: kl, span: LEVEL_SPAN[kl] }, gear: m.gear,
-    gifts: m.gifts, rules: m.rules, basics: m.basics, load: m.load,
+    gifts: m.gifts, rules: m.rules, mysteries: m.mysteries, basics: m.basics, load: m.load,
   };
 }
 
@@ -171,6 +177,8 @@ export interface RolledSheet {
   /** Which of the skills are their people's gifts (fixed), and the gifts that are rules. */
   gifts: string[];
   rules: string[];
+  /** The mysteries they know (plan B9); left out when none. */
+  mysteries?: string[];
   /** Load points from their build (a dwarf's −8); left out when 0. */
   load?: number;
 }
@@ -214,7 +222,7 @@ export function rollSheet(span: SheetSpan, seed: number | string): RolledSheet {
   // (Drawn after everything else, so adding them changed no one's rolls.) Gifts are fixed; basics are a floor.
   for (const [k, v] of Object.entries(span.gifts)) skills[k] = v;
   for (const [k, v] of Object.entries(span.basics)) if ((skills[k] ?? 0) < v) skills[k] = v;
-  return { level: span.level, attrs, skills, knacks, gear, gifts: Object.keys(span.gifts), rules: [...span.rules], ...(span.load ? { load: span.load } : {}) };
+  return { level: span.level, attrs, skills, knacks, gear, gifts: Object.keys(span.gifts), rules: [...span.rules], ...(span.mysteries.length ? { mysteries: [...span.mysteries] } : {}), ...(span.load ? { load: span.load } : {}) };
 }
 
 /** Units to dice (4 to a die): 13 is 3D6+1. */

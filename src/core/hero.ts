@@ -30,6 +30,8 @@ export interface Hero {
   scripts?: string[];
   /** Their special rules from the creator, as its text (plan B15; those the game reads: `content/chargen/specialrules.ts`). */
   rules?: string[];
+  /** The mysteries they have learned (plan B9), as the creator names them: the spells they know come from these. */
+  mysteries?: string[];
 }
 
 export const NO_DICE: Dice = { n: 0, mod: 0 };

@@ -14,7 +14,7 @@ export const PEOPLE_LIBRARY: PeopleLibrary = { facets: FACETS, leanings: LEANING
 
 /**
  * Every kind of person, one file each in `kinds/` (a file may hold a small family as an array): a new file is a new
- * kind, nothing else to edit (a test run that misses a new file has a stale glob: edit this file once). They sit on the library's facet trees; see `core/persons.ts`.
+ * kind, nothing else to edit (a test run that misses a new file has a stale glob: edit this file once). They sit on the library's facet trees; see `core/persons.ts`. Casters (B9): `casters.ts`.
  */
 const files = import.meta.glob<{ default: PersonKindDef | PersonKindDef[] }>('./kinds/*.ts', { eager: true });
 

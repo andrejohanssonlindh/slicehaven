@@ -2,6 +2,13 @@
 
 Newest on top. Answer in chat (just reference the number, e.g. "Q31: A"). Answered questions move to the [archive](archive/questions-answered.md); what they decided goes to the [decisions](decisions.md). Each question names the [plan](todo.md) item it holds up.
 
+## Q56 How far should a fire's flow reach? (B9)
+In the field as built, a fire's flow falls off very fast: a lit hearth gives a *strong* flow right at it, but two metres away it is already *very weak* (−2D6 on a cast). The proposal said "normal with a hearth lit in the room".
+- **A (my pick):** a lit fire indoors makes the flow normal anywhere in its room, strong within 2 m. Out of doors it stays as now.
+- **B:** keep it steep. A fire caster stands right by the fire, which suits them.
+
+Until you say otherwise I keep **B** (no change). A is a small change in the field.
+
 ## Q55 One round length everywhere? (B8c, B7)
 You said 6 seconds a round for the battle. I made **6 s the round** for fights (`ROUND_SECONDS`), and a battle plays a round over 6 real seconds. Two things still run on the old 4 s: **the effects' tick** (fire catching and spreading, in and out of fights) and the firefighters' wait. Changing them makes fires spread a third slower in world time.
 

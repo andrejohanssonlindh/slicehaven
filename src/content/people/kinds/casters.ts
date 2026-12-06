@@ -1,0 +1,15 @@
+import type { PersonKindDef } from '../../../core/persons';
+
+/**
+ * Kinds of person who work magic (plan B9): reshaped (Sensing), with an aspect's skill and the mysteries they learned
+ * (`content/magic/mysteries/`). Their spells are offered to them as to the hero: they cast through the same action.
+ */
+const kinds: PersonKindDef[] = [
+  {
+    id: 'hedge-witch', is: ['job-apothecary'], about: 'A fire-touched hedge witch: herbs and remedies, and a hearth that never needs flint.',
+    look: { style: 'kerchief', head: 'rust', garment: 'dress', top: 'brown', legs: 'brown', sleeves: 'long' },
+    sheet: { skills: { Pyrotropi: 'main', Förnimma: 'side', Harmonisera: 'side' }, mysteries: ['hearth-fire'] },
+  },
+];
+
+export default kinds;

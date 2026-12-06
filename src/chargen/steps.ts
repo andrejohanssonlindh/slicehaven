@@ -6,6 +6,7 @@ import type { CharState } from '../core/chargen/state';
 import { diceText, MAX_POINTS_PER_ATTR, POINT_MODELS } from '../core/chargen/tables';
 import type { Family } from '../core/chargen/types';
 import { CONTENT } from '../content/chargen';
+import { MYSTERIES } from '../content/magic';
 import { FAMILY_ORDER } from '../content/chargen/peoples';
 import { DRIVE_REWARDS, DRIVES } from '../content/chargen/drives';
 import { languageEn, SCRIPTS, SPOKEN } from '../content/chargen/languages';
@@ -606,13 +607,15 @@ function magic(s: CharState, d: Derived): string {
     .join('');
   const slots = Array.from({ length: total + d.mysteries.unlearned }, (_, i) => {
     const learned = i < total;
-    return `<label class="field"><span>Mystery ${i + 1}${learned ? '' : ' (written down, not yet learned)'}</span><input data-act-input="mystery" data-i="${i}" value="${esc(s.mysteries[i] ?? '')}" placeholder="Name of the mystery" /></label>`;
+    return `<label class="field"><span>Mystery ${i + 1}${learned ? '' : ' (written down, not yet learned)'}</span><input data-act-input="mystery" data-i="${i}" value="${esc(s.mysteries[i] ?? '')}" placeholder="Name of the mystery" list="known-mysteries" /></label>`;
   }).join('');
+  // The mysteries the game can cast so far (plan B9): pick one, or write your own name.
+  const known = `<datalist id="known-mysteries">${Object.values(MYSTERIES).map((m) => `<option value="${esc(m.name)}">${esc(`${m.about}`)}</option>`).join('')}</datalist>`;
   return `<h2>Mysticism & magic</h2>
   ${intro('Only for magicians, invokers and those who gained mysteries or mystic gear some other way. Mysteries can only be used if you are attuned and know the right mystic skills (Channelling for prayers, an aspect for spells).')}
   ${any ? '' : '<div class="box"><p class="muted">Nothing here for this character. You can skip this step.</p></div>'}
   ${gear ? `<div class="box"><h3>Mystic equipment</h3>${gear}</div>` : ''}
-  ${slots ? `<div class="box"><h3>Mysteries</h3>${slots}<p class="small muted">The full list of mysteries per aspect and faith is coming in a later update.</p></div>` : ''}`;
+  ${slots ? `<div class="box"><h3>Mysteries</h3>${slots}${known}<p class="small muted">The game can cast: ${Object.values(MYSTERIES).map((m) => `${esc(m.name)} (${esc(m.about)})`).join('; ')}. Spells need Sensing and the aspect's skill. The full list per aspect and faith comes later.</p></div>` : ''}`;
 }
 
 export const STEP_RENDER: ((s: CharState, d: Derived) => string)[] = [prep, homeland, background, people, religion, archetype, environment, events, attributes, skills, languages, drives, details, equipment, magic];

@@ -13,6 +13,8 @@ import type { SpikeWorld } from '../engine3d/world';
 import { t } from '../i18n';
 import { readRules } from '../core/specialrules';
 import { SPECIAL_RULES } from '../content/chargen/specialrules';
+import { MYSTERIES, SPELLS } from '../content/magic';
+import { spellsOf } from '../core/magic';
 import { loadSettings } from '../ui/settings';
 import { rollTest } from '../core/dice';
 import { sheetDice } from '../core/npcsheet';
@@ -43,7 +45,7 @@ export const whyName = (w: ModWhy | PenaltyWhy): string => t(`fight.why.${w}`, W
 
 const FATIGUE_WHY: Record<FatigueWhy, string> = {
   hits: 'blows taken', bleeding: 'bleeding', fire: 'burning', powerful: 'powerful strikes', quick: 'quick strikes', group: 'blows at several', careful: 'careful defence', counter: 'counters',
-  nock: 'arrows nocked in haste', outside: 'dodging shots in a melee',
+  nock: 'arrows nocked in haste', outside: 'dodging shots in a melee', magic: 'magic gone wrong',
 };
 
 const signed = (n: number): string => (n > 0 ? `+${n}D6` : `−${-n}D6`);
@@ -295,6 +297,22 @@ export function makeCondition(world: () => SpikeWorld, hero: Hero): ConditionShe
         const li = document.createElement('li');
         li.className = 'shown';
         li.textContent = `${r} ${t('cond.ruleshown', '(not used by the game yet)')}`;
+        ul.append(li);
+      }
+      body.append(ul);
+    }
+    // The spells you know (plan B9), from your mysteries: what each does and how hard it is.
+    const spells = own ? spellsOf(hero.mysteries ?? [], MYSTERIES).map((id) => SPELLS[id]).filter(Boolean) : [];
+    if (spells.length) {
+      const h = document.createElement('p');
+      h.className = 'small';
+      h.textContent = (hero.dice['Förnimma']?.n ?? 0) > 0 ? t('cond.spells', 'Your spells (tap a thing, or where you stand, to cast):') : t('cond.spellsdead', 'Your spells (you feel nothing of the flow: you need Sensing to cast):');
+      body.append(h);
+      const ul = document.createElement('ul');
+      ul.className = 'rules';
+      for (const s of spells) {
+        const li = document.createElement('li');
+        li.textContent = t('cond.spell', '{name}: {about} {skill} against {diff}.', { name: t(`spell.${s.id}.name`, s.name), about: t(`spell.${s.id}.about`, s.about), skill: rollableName(s.skill), diff: s.difficulty });
         ul.append(li);
       }
       body.append(ul);

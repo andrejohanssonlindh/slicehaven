@@ -1,4 +1,6 @@
 import { CONTENT } from '../content/chargen';
+import { spellsOf } from '../core/magic';
+import { MYSTERIES } from '../content/magic';
 import { SHIELDS, WEAPONS, propList } from '../content/chargen/equipment';
 import { diceText } from '../core/chargen/tables';
 import { UNTRAINED } from '../core/combat';
@@ -43,6 +45,9 @@ export function pageHero(): Hero {
       h.packages = d.packages.map((p) => (p.name !== '?' ? p.name : s.equipment.packages[p.key])).filter((n): n is string => !!n);
       // Their silver: what the creator gave, less what they bought there (plan B6).
       h.silver = Math.max(0, d.silver - s.equipment.bought.reduce((n, b) => n + b.cost * Math.max(1, b.qty), 0));
+      // The mysteries they learned (plan B9): only the learned ones are known.
+      const learned = s.mysteries.slice(0, d.mysteries.n + d.mysteries.bought).filter(Boolean);
+      if (learned.length) h.mysteries = learned;
       if (Object.keys(h.dice).some((k) => !k.startsWith('attr:'))) return h;
     }
   } catch {
@@ -82,13 +87,14 @@ export const heroDoer = (hero: Hero): Doer => ({
   id: 'hero', dice: (s) => diceOf(hero, s), load: hero.load ?? 0,
   get scripts() { return hero.scripts ?? []; },
   get body() { return bodyBonus(hero.rules ?? [], SPECIAL_RULES); },
+  get spells() { return spellsOf(hero.mysteries ?? [], MYSTERIES); },
 });
 
 export function makeSheet(world: () => SpikeWorld, notify: (text: string) => void, save: () => void, doer: Doer, onLead: () => void = () => {}, onBox: () => void = () => {}): Sheet {
   const el = document.getElementById('act')!;
   const nameEl = el.querySelector<HTMLElement>('.name')!, lookEl = el.querySelector<HTMLElement>('.look')!, offersEl = el.querySelector<HTMLElement>('.offers')!;
   const notice = document.getElementById('notice')!;
-  let pending: { offer: string; target: ActTarget | null } | null = null;
+  let pending: { offer: string; target: ActTarget | null; reach: number } | null = null;
 
   const close = (): void => {
     el.hidden = true;
@@ -208,13 +214,14 @@ export function makeSheet(world: () => SpikeWorld, notify: (text: string) => voi
     void report(world().acting.act(offer, target, doer), offer);
   }
 
-  function choose(offer: string, target: ActTarget | null): void {
+  function choose(offer: string, target: ActTarget | null, reach = REACH): void {
     close();
     const w = world();
-    if (!target || w.reachTo(target) <= REACH) return doIt(offer, target);
+    // (A spell cast from afar, plan B9: no need to walk up within arm's reach.)
+    if (!target || w.reachTo(target) <= reach) return doIt(offer, target);
     // Walk up to it first; it is done when they stop (see `tick`).
     if (w.walkTo(target.x, target.z, target.level) === null) return notify(t('act.noway', 'You can\'t get there.'));
-    pending = { offer, target };
+    pending = { offer, target, reach };
   }
 
   function open(target: ActTarget | null): void {
@@ -258,7 +265,8 @@ export function makeSheet(world: () => SpikeWorld, notify: (text: string) => voi
         s.textContent = o.skills.map(rollableName).slice(0, 2).join(', ');
         b.appendChild(s);
       }
-      b.addEventListener('click', () => choose(o.id, target));
+      if (o.from === 'spell') b.classList.add('spell');
+      b.addEventListener('click', () => choose(o.id, target, o.reach ?? REACH));
       offersEl.appendChild(b);
     }
     if (!list.length) {
@@ -276,10 +284,13 @@ export function makeSheet(world: () => SpikeWorld, notify: (text: string) => voi
     close,
     act: doIt,
     tick() {
-      if (!pending || world().walking) return;
-      const { offer, target } = pending;
+      if (!pending) return;
+      // (Cast from afar: stop as soon as it is in reach.)
+      if (world().walking && pending.reach > REACH && pending.target && world().reachTo(pending.target) <= pending.reach - 1) world().stopHero();
+      if (world().walking) return;
+      const { offer, target, reach } = pending;
       pending = null;
-      if (target && world().reachTo(target) > REACH) return notify(t('act.cantreach', 'You can\'t get close enough.'));
+      if (target && world().reachTo(target) > reach) return notify(t('act.cantreach', 'You can\'t get close enough.'));
       doIt(offer, target);
     },
   };

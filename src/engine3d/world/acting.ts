@@ -12,6 +12,9 @@ import { HOLLOW_DEPTH, hollowAt, lakeDist } from '../../core/world3d/terrain';
 import { type WaterKind, isWater } from '../../core/world3d/water';
 import { onHero } from '../../core/world3d/carry';
 import { PUDDLE_FULL, WATER, WATER_REACH } from '../../content/effects/water';
+import { type Dissipation, spellsOf } from '../../core/magic';
+import { MYSTERIES } from '../../content/magic';
+import { addFatigue, applyEffects, unhurt } from '../../core/damage';
 import type { Tagged } from './types';
 import type { SpikeWorld } from './index';
 
@@ -147,6 +150,21 @@ export class Acting {
       carried: (doer) => (doer === 'hero' ? w.pack.carriedKg : 0),
       packRoom: (doer, kind) => doer === 'hero' && w.pack.hasRoom(kind),
       carriedKinds: (doer) => (doer === 'hero' ? w.pack.carriedKinds : []),
+      // Magic (plan B9): the flow where the doer stands, how wet they are, what they can see.
+      flowFor: (doer, aspect) => {
+        const at = this.spotOf(doer);
+        return at ? w.field.readAt(at.x, at.z)[aspect].level : 0;
+      },
+      wetOf: (doer) => w.effects.wetOf(doer),
+      canSee: (doer, t) => {
+        const at = this.spotOf(doer);
+        if (!at) return false;
+        if (at.house !== t.house) return false;
+        if (at.house !== null) return true;
+        // (Up to just short of the thing: a trunk called alight stops the eye at itself.)
+        const d = Math.hypot(t.x - at.x, t.z - at.z), k = d > 1 ? (d - 0.9) / d : 0;
+        return w.sight.shotLine(at, { x: at.x + (t.x - at.x) * k, z: at.z + (t.z - at.z) * k }) !== null;
+      },
       holding: (doer) => (doer === 'hero' ? w.carrying.holding : w.carrying.heldBy(doer)?.kind ?? null),
       stowed: (doer) => (doer === 'hero' ? gear.stowed.map((s) => s.kind) : []),
       handFor: (doer, kind) => (doer === 'hero' ? gear.handFor(kind) : null),
@@ -201,6 +219,9 @@ export class Acting {
       // Water (plan B14): skins filled or boiled; a drink that may sicken (lines for the hero, after the loop).
       else if (e.kind === 'fill' && hero) this.skins(() => e.water);
       else if (e.kind === 'boil' && hero) this.skins((v) => (v ? 'clean' : v));
+      // Magic (plan B9): a failed cast discharges on the caster; a flow felt is shown round the hero.
+      else if (e.kind === 'dissipate') this.dissipated(doer.id, e.d, e.at);
+      else if (e.kind === 'sense' && hero) w.filaments.sense(e.aspect, 60 + 30 * e.advantages);
     }
     // A wrong by the hero is answered by whoever saw it (B3c); what the map's people do wrong waits for them to be watched too.
     if (hero && r.wrongs?.length) {
@@ -236,6 +257,24 @@ export class Acting {
     return r;
   }
 
+  /** Where someone stands now (the hero or one of the map's people), or null. */
+  spotOf(id: string): Spot | null {
+    const w = this.w;
+    if (id === 'hero') return w.heroSpot();
+    const a = w.cast.find((c) => c.who.id === id)?.mind.actor;
+    return a ? { x: a.x, z: a.z, house: a.house, level: a.level } : null;
+  }
+
+  /** A failed cast on someone (plan B9): what the table's row does to their body, and a blaze round them. */
+  private dissipated(id: string, d: Dissipation, at: Spot): void {
+    const w = this.w, row = d.row;
+    if (!row) return;
+    const i = structuredClone(w.fights.injuriesOf(id) ?? unhurt());
+    if (row.fatigue) addFatigue(i, row.fatigue, 'magic');
+    w.fights.setInjuries(id, row.effects?.length ? applyEffects(i, row.effects, w.actRng).injuries : i);
+    if (row.blaze) w.effects.blazeAt(this.spotOf(id) ?? at, row.blaze);
+  }
+
   /** Set the hero down on a seat: on its top, facing the way it faces, until they walk. */
   private sitHero(t: ActTarget): void {
     const w = this.w;
@@ -269,7 +308,7 @@ export class Acting {
   doerOf(id: string): Doer {
     if (id === 'hero' && this.heroDoer) return this.heroDoer;
     const sheet = this.sheetOf(id);
-    return { id, dice: (skill) => (sheet ? sheetDice(sheet, skill) : { n: 0, mod: 0 }), load: sheet?.load ?? 0 };
+    return { id, dice: (skill) => (sheet ? sheetDice(sheet, skill) : { n: 0, mod: 0 }), load: sheet?.load ?? 0, spells: spellsOf(sheet?.mysteries ?? [], MYSTERIES) };
   }
 
   /** What the map's people may do to things: their behaviours act through the same frame as the hero, rolling with their own sheets (plan B4). */

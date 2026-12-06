@@ -92,6 +92,17 @@ export class Effects {
     this.round(raining);
   }
 
+  /** Set everything that can burn within `r` metres of a spot alight (a dissipation's blaze, plan B9); the rounds take it from there. */
+  blazeAt(at: { x: number; z: number; house: string | null; level: number }, r: number): void {
+    const w = this.w, v = new THREE.Vector3();
+    for (const { g, tag } of this.standing()) {
+      if (!THINGS.has(tag.kind) || !THINGS.get(tag.kind).material || tag.house !== at.house || tag.level !== at.level) continue;
+      g.getWorldPosition(v);
+      if (Math.hypot(v.x - at.x, v.z - at.z) > r || w.states.get(tag.id, tag.kind, 'burnt') === true) continue;
+      if (!Number(w.states.get(tag.id, tag.kind, 'burning'))) w.states.set(tag.id, tag.kind, 'burning', 1);
+    }
+  }
+
   /** One round: gather what can burn and the open fires, run the rules, set the states, draw the changes. */
   round(raining = this.w.weather.rain > 0.3): void {
     const w = this.w, states = w.states;

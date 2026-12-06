@@ -3,7 +3,7 @@ import type { ActTarget } from '../../../core/world3d/actions';
 
 /**
  * See to the fire of a house (their own by default): if it is out, walk to it and light it, through the same action
- * the hero uses (`verb:light`: the gates, a Survival roll with their own sheet, or Agility at −2D6 for those
+ * the hero uses (`verb:light`, or `spell:kindle` for one who knows it: the gates, a Survival roll with their own sheet, or Agility at −2D6 for those
  * without the skill, the outcome); a try that fails is tried again a little later. Then stay by it. { "do": "tendfire" } or { "do": "tendfire", "house": "inn" }; usually at dawn:
  * { "when": { "hours": [6, 8] }, "do": "tendfire" }.
  */
@@ -38,7 +38,9 @@ const tendfire: Behaviour = {
       s.wait -= dt;
       const a = mind.actor;
       if (s.wait <= 0 && a.house === f.house && a.level === f.level && Math.hypot(a.x - f.x, a.z - f.z) <= REACH) {
-        const r = ctx.acts.act(mind, 'verb:light', f);
+        // (One who knows Kindle calls the fire up by magic, plan B9: not known, it isn't done, and flint it is.)
+        const k = ctx.acts.act(mind, 'spell:kindle', f);
+        const r = k.done ? k : ctx.acts.act(mind, 'verb:light', f);
         if (!r.success) s.wait = RETRY;
       } else if (s.wait <= 0) {
         // Not there yet (something was in the way, or they were far and waiting): walk to it again.

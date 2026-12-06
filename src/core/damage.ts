@@ -279,8 +279,8 @@ const LEG_CUTS = new Set<CutArea>(['foot', 'calf', 'knee', 'thigh', 'hip']);
 
 /** Where fatigue came from, so a person can see it ("7 of 16 from blows taken, 2 from powerful strikes"). */
 /** Why fatigue: … `nock`, an arrow nocked in a hurry with the shot (B8d); `outside`, defending against a shot while busy in a melee. */
-export type FatigueWhy = 'hits' | 'bleeding' | 'fire' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'nock' | 'outside';
-export const FATIGUE_WHYS: FatigueWhy[] = ['hits', 'bleeding', 'fire', 'powerful', 'quick', 'group', 'careful', 'counter', 'nock', 'outside'];
+export type FatigueWhy = 'hits' | 'bleeding' | 'fire' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'nock' | 'outside' | 'magic';
+export const FATIGUE_WHYS: FatigueWhy[] = ['hits', 'bleeding', 'fire', 'powerful', 'quick', 'group', 'careful', 'counter', 'nock', 'outside', 'magic'];
 
 /** Everything damage has done to one person. Plain JSON. */
 export interface Injuries {

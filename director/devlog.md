@@ -2,6 +2,20 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Magic: the first slice (B9)
+
+- **Casting is an action.** A spell is one data file, made into a verb. It is offered only to someone reshaped (Sensing) who learned its mystery. The roll is the aspect's skill plus the flow where they stand (from the filament field), with −1D6 when wet for fire. Where the flow is dead, nothing can be cast. A failed cast **dissipates** (strength from the flow, less a Harmonizing roll, then our own table): from a ringing head up to everything round you catching fire.
+- **One mystery, *The hearth-fire*:**
+  - *Kindle*: a touch lights a hearth or torch;
+  - *Call a flame*: something in sight within 10 m catches;
+  - *Quell a flame*: puts it out.
+  **Feel the flow of fire** (Sensing) shows the fire map round you for a while.
+- **A hedge witch** lives in the herbalist's house in the Hamlet and kindles her hearth by magic at dawn.
+- **The creator:** the Mysticism step offers *The hearth-fire* to pick. The *You* sheet lists your spells.
+- **Try it:** make a character with Sensing and Pyrotropy and pick *The hearth-fire*. In the Hamlet, put a hearth out and Kindle it, Call a flame to a stool, and feel the flow. Or watch the witch's house at dawn.
+- New question **Q56**: how far a fire's flow should reach. Today two metres from a lit hearth it's already very weak.
+- Tests: `tests/magic.test.ts` (10) and a browser test `e2e/spike3d-magic.e2e.ts`.
+
 ## 2026-12-06 — You can shoot (B8d, second slice)
 
 - In a fight with a bow, crossbow or throwing weapon in hand, the **Offensive** group is **Shoot** (or **Throw**). The **side action** offers **Nock an arrow** (or **Load** for a crossbow) or **Aim**, picked to go with the shot. The log says what the shot had to beat and why (range, metres, cover).
