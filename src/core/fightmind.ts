@@ -38,7 +38,7 @@ export interface FightView {
   known?: Choice;
   rng: Rng;
   /** What the world says about shots (B8d): what stands between two people, the wind. Left out: open ground. */
-  rules?: Pick<FightRules, 'lineOf' | 'wind'>;
+  rules?: Pick<FightRules, 'lineOf' | 'wind' | 'spells' | 'flowFor'>;
 }
 
 export interface FightCondition {

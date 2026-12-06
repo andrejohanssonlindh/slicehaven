@@ -3,9 +3,11 @@ import type { FightLine } from '../../core/fightmind';
 /**
  * The lines anyone with a bow, crossbow or thrown weapon fights by (plan B8d), put at the top of a style: each does
  * nothing for someone without one in hand, so the rest of the style takes over. A blade drawn when they come close,
- * a step back from someone closing in, nock or aim, shoot.
+ * a step back from someone closing in, nock or aim, shoot. And casting (B9), first for one who knows a fight spell.
  */
 export const RANGED_LINES: FightLine[] = [
+  // (A spell that can be cast in a fight comes first for one who knows it, plan B9; nobody else is touched by it.)
+  { do: 'cast' },
   { do: 'drawSidearm', within: 3 },
   { do: 'keepAway', within: 5 },
   { do: 'ready' },

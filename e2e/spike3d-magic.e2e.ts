@@ -1,4 +1,4 @@
-/* Browser test: magic (B9): someone with the hearth-fire mystery kindles a cold hearth from the act sheet, feels the flow of fire (the map shows it), and the hedge witch knows her spells. */
+/* Browser test: magic (B9): someone with the hearth-fire mystery kindles a cold hearth from the act sheet, feels the flow of fire (the map shows it), and the hedge witch knows her spells; a fire dart cast in a duel. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
 
@@ -31,7 +31,7 @@ describe('spike3d magic', () => {
       return t;
     })()`)) as { id: string; kind: string };
     expect(hearth).not.toBeNull();
-    expect(await w('w.acting.doerOf("witch").spells')).toEqual(['kindle', 'call-flame', 'quell-flame']);
+    expect(await w('w.acting.doerOf("witch").spells')).toEqual(['kindle', 'call-flame', 'quell-flame', 'fire-dart']);
     await w(`(sp.sheet.open(${JSON.stringify(hearth)}), 0)`);
     await page.click('#act .offers button.spell:has-text("Kindle the hearth")');
     await page.waitForFunction((h) => (window as unknown as { spike: { world: { lights: { fireLit(t: unknown): boolean } } } }).spike.world.lights.fireLit(h), hearth, { timeout: 20_000 });
@@ -40,6 +40,21 @@ describe('spike3d magic', () => {
     await page.click('#act .offers button:has-text("Feel the flow of fire")');
     await page.waitForFunction(() => (window as unknown as { spike: { world: { filaments: { shownAspect: string | null } } } }).spike.world.filaments.shownAspect === 'pyro', undefined, { timeout: 20_000 });
     await page.screenshot({ path: `${OUT}/magic-kindle.png` });
+    expect(errors).toEqual([]);
+  }, 180_000);
+
+  it('casts a fire dart in a duel (the mystic phase): the log tells the cast and what it did', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=arena&nogov', { storage: { 'slicehaven.settings': JSON.stringify({ v: 1, dice: 'result', diceSkin: 'bone', diceClose: 'auto', difficulty: 'easy' }) } });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    await page.waitForTimeout(1500);
+    await page.evaluate(`(() => { const sp = window.spike; Object.assign(sp.hero.dice, { 'Förnimma': { n: 5, mod: 0 }, Pyrotropi: { n: 12, mod: 0 }, Harmonisera: { n: 4, mod: 0 } }); sp.hero.mysteries = ['The fire-lance']; sp.fight.start('gladiator'); return 0; })()`);
+    const cast = '#fight .mine button[data-move="cast:fire-dart"]';
+    await page.waitForSelector(cast, { state: 'attached', timeout: 60_000 });
+    if (!(await page.isVisible(cast))) await page.click('#fight .tabs button[data-tab="other"]');
+    await page.click(cast);
+    if (await page.$(`${cast}.armed`)) await page.click(cast);
+    await page.waitForFunction(() => [...document.querySelectorAll('#fight .log p')].some((p) => /^You cast Fire dart: .* against 10/.test(p.textContent ?? '')), undefined, { timeout: 60_000 });
+    await page.screenshot({ path: `${OUT}/magic-dart.png` });
     expect(errors).toEqual([]);
   }, 180_000);
 });

@@ -21,6 +21,7 @@
 - **One attacks several**: strike one of them (the others don't roll; *the many strike back next round*), or **all of them** (the group attack: one roll against each one's defence, −1D6, +1 fatigue; an *Outmanoeuvring* weapon has no −1D6). Any defence that holds turns the roles.
 - **Yielding in a battle** takes only that one out (weapons laid down); the others fight on. The fight is over when one side is left.
 - Retreating takes you out of your sub-fight.
+- **Latecomers join** (2026-12-06): each round, anyone of the battling bands who has come within 45 m of someone in it (still marching up when it began, or slow to answer the horn) joins on their side, before any plea is answered. Before this, a battle could start with two brigands who gave up at once while their friends were still on the way.
 
 ## Who does what (the fight minds)
 - New conditions: `outnumbered` (alone against two or more), `outnumbering`, `alone` (the last of your side standing), `fewer` (your side has fewer standing).

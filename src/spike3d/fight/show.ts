@@ -1,4 +1,5 @@
 import { rollableName } from '../../content/rollables';
+import { SPELLS } from '../../content/magic';
 import { diceText } from '../../core/chargen/tables';
 import type { LogLine } from '../../core/combat';
 import type { Roll } from '../../core/dice';
@@ -19,6 +20,9 @@ import { BANDS, COVERS, HOW, VERDICT, hitWord, rollText } from './words';
 
 type Attack = Extract<LogLine, { k: 'attack' }>;
 type Shot = Extract<LogLine, { k: 'shot' }>;
+type Cast = Extract<LogLine, { k: 'cast' }>;
+/** Anything that can land on someone as a blow does: a strike, a shot, a spell (B9). */
+type Landing = Attack | Shot | Cast;
 /** A miss the defence made (it beat the difficulty) was dodged or blocked; else the shot went wide. */
 const saved = (l: Shot): boolean => !l.hit && l.how !== 'none' && (l.defend?.total ?? 0) > l.need.total;
 
@@ -197,14 +201,14 @@ export function makePlayback(ctx: FightCtx): Playback {
   }
 
   /** A blow that got through is seen: it goes on their outline. */
-  function seeHit(l: Attack | Shot): void {
+  function seeHit(l: Landing): void {
     if (!l.hit || !l.result || l.result.net <= 0) return;
     (ctx.s.seen[l.target] ??= []).push({ part: l.result.part, type: l.type ?? 'cut', serious: !!l.result.serious });
     cards(ctx);
   }
 
   /** What a hit did, floating up over them: the damage on easy (and a serious wound under it), else a word (Q50). */
-  function floatHit(l: Attack | Shot): void {
+  function floatHit(l: Landing): void {
     const r = l.result;
     if (!r) return;
     if (ctx.level().foeExact) float(l.target, String(Math.max(0, r.net)), 'hit', r.serious ? t('fight.w.serious', 'serious wound') : '');
@@ -253,7 +257,14 @@ export function makePlayback(ctx: FightCtx): Playback {
     // (Written once the dice have landed, so the log doesn't give it away.)
     log(line, atkMine ? 'you' : 'they');
     if (dice) await exchange(l, false);
+    await showLanding(l);
+  }
+
+  /** What a hit did, step by step: where it lands, the damage less armour, a serious wound (a blow, a shot, a spell). */
+  async function showLanding(l: Landing): Promise<void> {
     if (!l.hit || !l.result || !l.damage) return;
+    const dice = !ctx.fast();
+    const atkMine = l.who === 'hero', defMine = l.target === 'hero';
 
     // 2. Where it lands.
     const res = l.result, dmg = l.damage;
@@ -295,6 +306,54 @@ export function makePlayback(ctx: FightCtx): Playback {
       if (fx) log(`${t('fight.woundfx', 'Serious wound: {fx}.', { fx })}${death ? ` ${t('fight.survived', 'Survived{roll}.', { roll: death })}` : ''}`, atkMine ? 'good' : 'bad');
       if (s.died) log(`${of(l.target, ['fight.killed.you', 'You fall.'], ['fight.killed', '{who} falls dead.'])}${death}`, atkMine ? 'good' : 'bad');
     }
+  }
+
+  /**
+   * A spell cast in a fight (B9): the caster's hands go up, the cast against its difficulty; failed, the flow
+   * discharges on them; done, a dart of flame flies, the target may dodge, and a hit lands as a blow does.
+   */
+  async function showCast(l: Cast): Promise<void> {
+    const lv = ctx.level();
+    const w = ctx.world();
+    const mine = l.who === 'hero', openPools = (id: string) => id === 'hero' || lv.foeExact;
+    const name = t(`spell.${l.spell}.name`, SPELLS[l.spell]?.name ?? l.spell);
+    const castText = openPools(l.who) ? `${poolText(l.rollWhy)} = ${l.roll.total}` : String(l.roll.total);
+    const verb = of(l.who, ['fight.cast.you', 'You cast {spell}'], ['fight.casts', '{who} casts {spell}'], { spell: name });
+    w.figures.play(l.who, 'thrust');
+    await sleep(300);
+    if (!l.ok) {
+      const d = l.dissipation;
+      const how = d ? t('fight.dissum', '{b} − Harmonizing {h} = {n}', { b: d.base, h: d.harmony.total, n: d.left }) : '';
+      const fx = d?.row ? t(`magic.dis.${l.spell}`, d.row.say) : t('magic.dis.none', 'The flow slips away with a spark and a smell of smoke.');
+      const rolls: Roll[] = [{ ...l.roll, label: t('fight.castroll', '{who}: cast', { who: ctx.Name(l.who) }) }];
+      if (d) rolls.push({ ...d.harmony, label: t('fight.harmroll', 'Harmonizing') });
+      await reveal(rolls, rolls.map(() => mine), [t('fight.castfail', 'The cast fails.'), fx]);
+      log(`${verb}: ${castText} ${t('fight.castneed', 'against {n}', { n: l.difficulty })}: ${t('fight.castfails', 'it fails, and the flow discharges')}${how ? ` (${how})` : ''}. ${fx}`, mine ? 'bad' : 'good');
+      if (d?.row?.blaze) {
+        const at = w.fights.fighterAt(l.who);
+        if (at) w.effects.blazeAt({ x: at.x, z: at.z, house: null, level: 0 }, d.row.blaze);
+      }
+      return;
+    }
+    const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
+    const dodged = !l.hit && !!l.defend;
+    if (dodged) setTimeout(() => w.figures.play(l.target, 'dodge'), 150);
+    if (from && to) await w.missiles.fly(from, to, 'fire', 1.4, false);
+    if (dodged) float(l.target, t('fight.verdict.dodge', VERDICT.dodge), 'miss');
+    const defText = !l.defend ? '' : `, ${whose(l.target)} ${t('fight.how.dodge', HOW.dodge)} ${openPools(l.target) ? `${poolText(l.defendWhy!)} = ` : ''}${l.defend.total}`;
+    const verdict = l.hit ? t('fight.hits', 'it hits') : t('fight.verdict.dodge', VERDICT.dodge);
+    const rolls: Roll[] = [{ ...l.roll, label: t('fight.castroll', '{who}: cast', { who: ctx.Name(l.who) }) }];
+    if (l.defend) rolls.push({ ...l.defend, label: t('fight.defroll', '{who}: {how}', { who: ctx.Name(l.target), how: t('fight.how.dodge', HOW.dodge) }) });
+    await reveal(rolls, [mine, ...(l.defend ? [l.target === 'hero'] : [])], [`${cap(verdict)}.`]);
+    log(`${verb}: ${castText} ${t('fight.castneed', 'against {n}', { n: l.difficulty })}${defText}: ${verdict}.`, mine ? 'you' : 'they');
+    if (l.hit && l.result) {
+      const r = l.result;
+      if (goingDown.has(l.target) || r.after.out || r.after.dead || r.after.short.includes('fall')) { if (!w.figures.isLying(l.target)) w.figures.play(l.target, 'fall'); }
+      else if (r.net > 0) w.figures.play(l.target, r.serious || r.fatigue >= 3 ? 'stagger' : 'flinch');
+      seeHit(l);
+      floatHit(l);
+    }
+    await showLanding(l);
   }
 
   /** Why a shot's difficulty is what it is: "long, 32 m, behind cover +8". */
@@ -358,6 +417,9 @@ export function makePlayback(ctx: FightCtx): Playback {
         case 'shot':
           await settle(w);
           await showAttack(l);
+          break;
+        case 'cast':
+          await showCast(l);
           break;
         case 'aim':
           log(of(l.who, ['fight.aim.you', 'You take aim.'], ['fight.aims', '{who} takes aim.']), l.who === 'hero' ? 'you' : 'they');

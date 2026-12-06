@@ -6,6 +6,11 @@ import { unhurt } from '../../core/damage';
 import type { Hero } from '../../core/hero';
 import { type RolledSheet, sheetDice } from '../../core/npcsheet';
 import type { SpikeWorld } from '../../engine3d/world';
+import { MYSTERIES, SPELLS } from '../../content/magic';
+import { spellsOf } from '../../core/magic';
+
+/** The mystic pools a cast reads (plan B9): the aspects with spells, and Harmonizing. */
+const MAGIC_IDS = ['Pyrotropi', 'Harmonisera'];
 
 /**
  * Building the fighters a fight starts with, from the world and the sheets (plan B8a): the hero as they stand, someone
@@ -13,7 +18,9 @@ import type { SpikeWorld } from '../../engine3d/world';
  */
 
 /** The pools a fight reads from a sheet: every combat skill, dodging, the shield, and the attributes it rolls. */
-const FIGHT_IDS = ['Svärd', 'Yxa', 'Dolk', 'Spjut', 'Stav', 'Kedjevapen', 'Klubba', 'Slagsmål', 'Båge', 'Armborst', 'Kastvapen', 'Blåsrör', 'Sköld', 'Undvika', 'attr:Reaktion', 'attr:Livskraft', 'attr:Förflyttning', 'attr:Kroppsbyggnad'];
+const FIGHT_IDS = ['Svärd', 'Yxa', 'Dolk', 'Spjut', 'Stav', 'Kedjevapen', 'Klubba', 'Slagsmål', 'Båge', 'Armborst', 'Kastvapen', 'Blåsrör', 'Sköld', 'Undvika', 'attr:Reaktion', 'attr:Livskraft', 'attr:Förflyttning', 'attr:Kroppsbyggnad', ...MAGIC_IDS];
+/** The spells of these mysteries that can be cast in a fight (plan B9). */
+const fightSpells = (mysteries: readonly string[]): string[] => spellsOf(mysteries, MYSTERIES).filter((id) => SPELLS[id]?.fight);
 /** An improvised weapon: anything held that is no weapon (a stool swung). */
 const IMPROVISED = 'Tillhygge';
 /** How far round the fight weapons lying about count as within reach of it, metres. */
@@ -52,6 +59,7 @@ export function heroFighter(w: SpikeWorld, hero: Hero, at: { x: number; z: numbe
     physique: phys, baseDamage: baseDamage(units(phys)), baseArmour: baseArmour(units(phys)), armour: { cut: 0, crush: 0, thrust: 0 }, loadDice: loadDiceOf(w.pack.loadPoints),
     weapon: held && row ? { id: held.id, weapon: row } : null, shield: sh ? itemOf(sh.id, sh.kind) : null, injuries: w.fights.injuriesOf('hero') ?? unhurt(), drew: false,
     belt: w.gear.stowed.flatMap((s) => { const it = itemOf(s.id, s.kind); return it && it.weapon?.sv !== IMPROVISED ? [it] : []; }),
+    ...((hero.dice['Förnimma']?.n ?? 0) > 0 && fightSpells(hero.mysteries ?? []).length ? { spells: fightSpells(hero.mysteries ?? []) } : {}),
   };
 }
 
@@ -77,6 +85,7 @@ export function personFighter(w: SpikeWorld, id: string, sheet: RolledSheet | nu
     armour: armour ? { cut: armour.h, crush: armour.k, thrust: armour.s } : { cut: 0, crush: 0, thrust: 0 }, loadDice: loadDiceOf(armour?.load ?? 0),
     weapon: held && row ? { id: held.id, weapon: row } : null, shield: sh ? itemOf(sh.id, sh.kind) : null, injuries: w.fights.injuriesOf(id) ?? unhurt(), drew: false,
     ...(sideId && sideRow ? { belt: [{ id: sideId, weapon: sideRow }] } : {}),
+    ...(dice('Förnimma').n > 0 && fightSpells(sheet?.mysteries ?? []).length ? { spells: fightSpells(sheet?.mysteries ?? []) } : {}),
   };
 }
 

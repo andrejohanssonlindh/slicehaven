@@ -66,6 +66,20 @@ export class Battles {
    * Everyone drawn into a battle that starts where these two meet: of their bands and every band at odds with either,
    * those still standing within `BATTLE_REACH` of either, side by side (the first seer's band first).
    */
+  /**
+   * Those of a battle's bands who have come within `BATTLE_REACH` of anyone in it since it began (still marching up when it
+   * started, or answering the horn late), not in it yet, by side.
+   */
+  latecomers(sides: readonly BattleSide[], inIt: ReadonlySet<string>): { id: string; side: number }[] {
+    const w = this.w;
+    const there = [...inIt].map((id) => w.fights.fighterAt(id)).filter((p): p is { x: number; z: number } => !!p);
+    if (!there.length) return [];
+    return sides.flatMap((s, side) => w.cast
+      .filter((c) => c.who.band === s.band && !inIt.has(c.who.id) && !this.yielded.has(c.who.id) && w.fights.canStand(c.who.id) && !w.hurt[c.who.id]?.dead)
+      .filter((c) => there.some((p) => Math.hypot(c.mind.actor.x - p.x, c.mind.actor.z - p.z) <= BATTLE_REACH))
+      .map((c) => ({ id: c.who.id, side })));
+  }
+
   gather(a: string, b: string): BattleSide[] {
     const w = this.w;
     const pa = w.fights.fighterAt(a), pb = w.fights.fighterAt(b);

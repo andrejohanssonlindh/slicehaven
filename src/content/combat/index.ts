@@ -5,7 +5,7 @@ import { type FightCondition, type FightDoing, type FightLibrary, type FightStyl
  * choices in `does/`, styles in `styles/`, one file each (or a small family as an array). A new file is a new one,
  * nothing else to edit. A style is named after the kind of person it is for (`gladiator`), or given to someone in a
  * map (`"fights": "coward"`); everyone else fights by `default`. Bands (B8c): `job-soldier`, `job-guard`, `job-brigand`;
- * shooting (B8d): `ranged-lines.ts` at the top of each.
+ * shooting (B8d): `ranged-lines.ts` at the top of each; casting (B9): `does/magic.ts`, first in those lines; a caster's own style: `styles/fire-witch.ts`.
  */
 const whenFiles = import.meta.glob<{ default: FightCondition | FightCondition[] }>('./when/*.ts', { eager: true });
 const doFiles = import.meta.glob<{ default: FightDoing | FightDoing[] }>('./does/*.ts', { eager: true });

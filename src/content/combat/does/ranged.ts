@@ -51,11 +51,11 @@ const doings: FightDoing[] = [
   },
   {
     id: 'keepAway',
-    about: 'With a ranged weapon, free: step (or run) back from a foe coming within "within" metres (5), straight away from them.',
+    about: 'With a ranged weapon (or a spell for a fight, B9), free: step (or run) back from a foe coming within "within" metres (5), straight away from them.',
     keys: ['within'],
     fills: 'side',
     choose: (line, { fight, me }) => {
-      if (!rangedOf(me) || meleeOf(fight, me.id)) return null;
+      if ((!rangedOf(me) && !me.spells?.length) || meleeOf(fight, me.id)) return null;
       const within = typeof line.within === 'number' ? line.within : 5;
       const o = nearestLoose(fight, me);
       const d = o ? far(me, o) : Infinity;

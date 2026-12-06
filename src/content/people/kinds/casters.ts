@@ -8,7 +8,13 @@ const kinds: PersonKindDef[] = [
   {
     id: 'hedge-witch', is: ['job-apothecary'], about: 'A fire-touched hedge witch: herbs and remedies, and a hearth that never needs flint.',
     look: { style: 'kerchief', head: 'rust', garment: 'dress', top: 'brown', legs: 'brown', sleeves: 'long' },
-    sheet: { skills: { Pyrotropi: 'main', Förnimma: 'side', Harmonisera: 'side' }, mysteries: ['hearth-fire'] },
+    sheet: { skills: { Pyrotropi: 'main', Förnimma: 'side', Harmonisera: 'side' }, mysteries: ['hearth-fire', 'fire-lance'] },
+  },
+  {
+    id: 'brigand-witch', is: ['job-brigand'], about: 'A brigand who throws fire: no blade worth the name, but darts of flame from the hand.',
+    look: { style: 'kerchief', head: 'rust', garment: 'dress', top: 'wine', legs: 'brown', sleeves: 'rolled' },
+    // (Nothing in her hands: anything held hinders a cast.)
+    sheet: { skills: { Pyrotropi: 'main', Förnimma: 'side', Harmonisera: 'side' }, mysteries: ['fire-lance'], gear: { weapon: [''], sidearm: [], armour: ['Mjukt läder'] } },
   },
 ];
 

@@ -1,6 +1,6 @@
 {
  "name": "field",
- "about": "A field for battles (B8c, B8d): two bands camp at either end, the Reeve's men in the west and brigands in the east, 80 m apart, too far to see each other; each has four at arms and two archers. Blow the war horn by the hero (tap it) and both march out, the archers to the low walls; when one sees the other a battle starts, and you watch it, or walk about. Boulders and oaks stop arrows; the low walls, the cart, hay and bushes cover whoever stands just behind them. Try /spike3d/?map=field; to see it again, New game.",
+ "about": "A field for battles (B8c, B8d): two bands camp at either end, the Reeve's men in the west and brigands in the east, 80 m apart, too far to see each other; each has four at arms and two archers; the brigands have a fire-witch too, who flings fire darts (B9). Blow the war horn by the hero (tap it) and both march out, the archers to the low walls; when one sees the other a battle starts, and you watch it, or walk about. Boulders and oaks stop arrows; the low walls, the cart, hay and bushes cover whoever stands just behind them. Try /spike3d/?map=field; to see it again, New game.",
  "seed": 7,
  "size": 112,
  "roads": [],
@@ -260,6 +260,18 @@
    "at": [
     17.2,
     6.5
+   ]
+  },
+  "camp-brigand7": {
+   "at": [
+    40,
+    0
+   ]
+  },
+  "witch-e": {
+   "at": [
+    21,
+    0
    ]
   }
  },
@@ -612,6 +624,35 @@
     {
      "do": "stay",
      "at": "camp-brigand6",
+     "face": "field"
+    }
+   ]
+  },
+  {
+   "id": "brigand7",
+   "is": [
+    "human",
+    "brigand-witch"
+   ],
+   "seed": 37,
+   "level": "skilled",
+   "band": "brigands",
+   "at": [
+    40,
+    0
+   ],
+   "does": [
+    {
+     "when": {
+      "heard": "horn"
+     },
+     "do": "stay",
+     "at": "witch-e",
+     "face": "field"
+    },
+    {
+     "do": "stay",
+     "at": "camp-brigand7",
      "face": "field"
     }
    ]

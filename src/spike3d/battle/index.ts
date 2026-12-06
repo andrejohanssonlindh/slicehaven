@@ -1,4 +1,6 @@
 import { FIGHT_MINDS, styleFor } from '../../content/combat';
+import { SPELLS } from '../../content/magic';
+import { magicRules } from '../fight/magic';
 import { THINGS } from '../../content/things';
 import { WOUND_TABLES } from '../../content/wounds';
 import {
@@ -40,6 +42,7 @@ export interface BattleUI {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 type Attack = Extract<LogLine, { k: 'attack' }>;
 type Shot = Extract<LogLine, { k: 'shot' }>;
+type Cast = Extract<LogLine, { k: 'cast' }>;
 
 export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI {
   const root = document.createElement('div');
@@ -75,7 +78,7 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
   const names = new Map<string, string>();
   const rng = Rng.fromSeed(`battle:${Date.now()}`);
   // What stands between two people for a shot comes from the world (B8d): trunks and houses stop it, low walls cover.
-  const rules: FightRules = { tables: WOUND_TABLES, ground: GROUND, lineOf: (a, b) => world().sight.shotLine(a, b) };
+  const rules: FightRules = { tables: WOUND_TABLES, ground: GROUND, lineOf: (a, b) => world().sight.shotLine(a, b), ...magicRules(world) };
   const Name = (id: string) => { const n = names.get(id) ?? id; return n.charAt(0).toUpperCase() + n.slice(1); };
   const thing = (id: string) => {
     const k = world().gear.thingKind(id);
@@ -220,6 +223,41 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     log(t('battle.shothit', '{who} shoots {target}: {word}.', { who: Name(l.who), target: Name(l.target), word }) + fate, r.after.dead ? 'down' : 'hit');
   }
 
+  /** A spell cast (B9): the caster's hands go up; failed, the flow discharges on them; done, a dart of flame flies. */
+  async function spell(l: Cast): Promise<void> {
+    const w = world();
+    const name = t(`spell.${l.spell}.name`, SPELLS[l.spell]?.name ?? l.spell);
+    w.figures.play(l.who, 'thrust');
+    await sleep(300 / speed);
+    if (!l.ok) {
+      const row = l.dissipation?.row;
+      w.fights.setInjuries(l.who, fight!.fighters.find((f) => f.id === l.who)?.injuries ?? w.fights.injuriesOf(l.who)!);
+      if (row?.blaze) {
+        const at = w.fights.fighterAt(l.who);
+        if (at) w.effects.blazeAt({ x: at.x, z: at.z, house: null, level: 0 }, row.blaze);
+      }
+      float(l.who, t('battle.castfail', 'the flow breaks'), 'miss');
+      log(t('battle.castfails', '{who} tries {spell}, and the flow breaks loose on them.', { who: Name(l.who), spell: name }), 'info');
+      return;
+    }
+    const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
+    if (!l.hit && l.defend) setTimeout(() => w.figures.play(l.target, 'dodge'), 120 / speed);
+    if (from && to) await w.missiles.fly(from, to, 'fire', speed * 1.4, false);
+    if (!l.hit) {
+      float(l.target, t('battle.miss.dodge', 'dodged'), 'miss');
+      log(t('battle.castmiss', '{who} flings {spell} at {target}: dodged.', { who: Name(l.who), spell: name, target: Name(l.target) }));
+      return;
+    }
+    const r = l.result;
+    if (!r) return;
+    w.fights.setInjuries(l.target, r.after);
+    if (!r.after.out && !r.after.dead && !r.after.short.includes('fall') && r.net > 0) w.figures.play(l.target, r.serious || r.fatigue >= 3 ? 'stagger' : 'flinch');
+    const word = hitWord(r, 'burn');
+    float(l.target, word, 'hit');
+    const fate = r.after.dead ? t('battle.killed', ' {who} falls dead.', { who: Name(l.target) }) : '';
+    log(t('battle.casthit', '{who} flings {spell} at {target}: {word}.', { who: Name(l.who), spell: name, target: Name(l.target), word }) + fate, r.after.dead ? 'down' : 'hit');
+  }
+
   /** The combat skill of what someone holds now (a crossbow's bolt looks shorter than an arrow). */
   function weaponSkill(id: string): string {
     const f = fight?.fighters.find((x) => x.id === id);
@@ -253,6 +291,7 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
         case 'split': log(t('battle.split', '{who} draws {foe} off.', { who: Name(l.who), foe: Name(l.foe) })); break;
         case 'attack': await exchange(l); await wait(0.45); break;
         case 'shot': await volley(l); await wait(0.3); break;
+        case 'cast': await spell(l); await wait(0.3); break;
         case 'drop': if (applied.has(l)) break; w.gear.dropAt(l.who, l.item, l.at.x, l.at.z); log(t('battle.drops', '{who} drops the {thing}.', { who: Name(l.who), thing: thing(l.item) })); break;
         case 'mercy': w.figures.play(l.who, 'finish'); log(t('battle.mercy', '{who} kills {target} where they lie.', { who: Name(l.who), target: Name(l.target) }), 'down'); break;
         case 'end':
@@ -269,6 +308,22 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     if (spent < ROUND_SECONDS) await wait(ROUND_SECONDS - spent);
   }
 
+  /** Those of the bands who came up since it began join it, on their side (they arrived late at the horn). */
+  function joinLate(): void {
+    const w = world();
+    if (!fight) return;
+    for (const { id, side } of w.battles.latecomers(sides, new Set(fight.fighters.map((f) => f.id)))) {
+      const at = w.fights.fighterAt(id), p = w.talking.talkPerson(id);
+      if (!at || !p) continue;
+      w.fights.joinBattle(id, side);
+      names.set(id, p.name);
+      styles.set(id, styleFor(p.tags, p.fights));
+      fight.fighters.push({ ...personFighter(w, id, w.acting.sheetOf(id), at), side });
+      sides[side] = { ...sides[side], ids: [...sides[side].ids, id] };
+      log(t('battle.arrives', '{who} comes up and joins the {band}.', { who: p.name, band: sides[side].name }), 'info');
+    }
+  }
+
   /** Play rounds until one side is left. */
   async function run(): Promise<void> {
     while (fight && fight.winner === null) {
@@ -277,6 +332,8 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
         const at = w.fights.fighterAt(f.id);
         if (at) { f.x = at.x; f.z = at.z; }
       }
+      // (Before any plea is answered: a band about to give up may see its friends come up.)
+      joinLate();
       answerYields();
       if (fight.winner !== null) break;
       rules.wind = windStrength(w.weather.windForce);

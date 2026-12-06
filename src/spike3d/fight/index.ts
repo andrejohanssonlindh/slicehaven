@@ -1,4 +1,5 @@
 import { FIGHT_MINDS, styleFor } from '../../content/combat';
+import { magicRules } from './magic';
 import { THINGS } from '../../content/things';
 import { WOUND_TABLES } from '../../content/wounds';
 import type { Dice } from '../../core/chargen/tables';
@@ -100,7 +101,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     },
     vitalityOf: (f: Fighter): Dice => f.pools['attr:Livskraft'] ?? { n: 2, mod: 0 },
     // What stands between two people for a shot comes from the world (B8d): trunks and walls stop it, low things cover.
-    rules: { tables: WOUND_TABLES, ground: GROUND, lineOf: (a, b) => world().sight.shotLine(a, b) },
+    rules: { tables: WOUND_TABLES, ground: GROUND, lineOf: (a, b) => world().sight.shotLine(a, b), ...magicRules(world) },
     log: (text, kind) => playback.log(text, kind),
     refresh: () => refresh(),
     play: (mine) => play(mine),

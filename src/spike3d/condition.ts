@@ -34,7 +34,7 @@ export const SHORT: Record<string, string> = { dazed: 'dazed', back: 'knocked ba
 export const partName = (p: string): string => t(`fight.part.${p}`, PART[p] ?? p);
 
 const WHY: Record<ModWhy, string> = {
-  aim: 'aimed', quick: 'quick strike', powerful: 'powerful strike', group: 'one blow at them all', outnumber: 'two against one', careful: 'careful defence', counter: 'counter', weak: 'too heavy for you',
+  flow: 'the flow', hands: 'hands not free', aim: 'aimed', quick: 'quick strike', powerful: 'powerful strike', group: 'one blow at them all', outnumber: 'two against one', careful: 'careful defence', counter: 'counter', weak: 'too heavy for you',
   drew: 'picked up this round', flexible: 'their weapon bends round', fists: 'bare hands against a weapon', weakWeapon: 'weak weapon',
   load: 'armour’s load', shield: 'shield', pain: 'pain', ribs: 'broken ribs', grounded: 'on the ground (a broken leg)', blinded: 'blinded', eye: 'one eye',
   head: 'head wound', torso: 'body wound', leftArm: 'left arm wound', rightArm: 'right arm wound', leftLeg: 'left leg wound', rightLeg: 'right leg wound',

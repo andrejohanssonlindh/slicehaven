@@ -2,11 +2,12 @@ import type { Dice } from './chargen/tables';
 import { modify } from './checks';
 import {
   type BodyPart, type DamageType, type FatigueWhy, type HitResult, type Injuries, type PenaltyWhy, type PhaseEnd, type RollUse, type WoundTableDef,
-  addFatigue, endOfPhase, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
+  addFatigue, applyEffects, endOfPhase, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
 } from './damage';
 import { type Roll, advantages, rollDie, rollOpen, rollTable, rollTest } from './dice';
 import { type Band, type CoverWhy, type LineOf, type ShotNeed, BAND_DIFFICULTY, COVER, WIND_DIFFICULTY, bandOf, rangedType, reachOf, withinReach } from './ranged';
 import type { Rng } from './rng';
+import { type Dissipation, type DissipationTable, type SpellBase, dissipate, flowDice } from './magic';
 
 /**
  * Combat (plan B8a): a fight in rounds, pure rules. The ruleset's melee in our words is
@@ -244,6 +245,8 @@ export interface Fighter {
   ran?: boolean;
   /** Harder or easier to hit with a shot for their size: a dwarf +4, a horse −4 (the book; 0 a human). */
   size?: number;
+  /** The spells they know that can be cast in a fight (plan B9; their pools carry the aspect's skill and Harmonizing). */
+  spells?: string[];
 }
 
 /**
@@ -340,6 +343,11 @@ export interface Choice {
    * A defender still defends.
    */
   demand?: { dice: Dice; difficulty: number };
+  /**
+   * Cast a spell at someone (plan B9), as the main action in the mystic phase, after the melee: one they know that can
+   * be cast in a fight (`SpellBase.fight`), at someone in its reach and in sight.
+   */
+  cast?: { spell: string; target: string };
 }
 
 /** The rules a fight is played by that come from content: the wound tables, the ground's difficulty to run on. */
@@ -351,6 +359,10 @@ export interface FightRules {
   lineOf?: LineOf;
   /** The wind's strength (0 calm .. 4 storm), on shots at medium range and beyond. */
   wind?: number;
+  /** The spells there are (plan B9), the table a failed cast is read on, and the flow of an aspect where someone stands (−3..3). */
+  spells?: Record<string, SpellBase>;
+  dissipation?: DissipationTable;
+  flowFor?: (id: string, aspect: SpellBase['aspect']) => number;
 }
 
 /** One line of what happened, with its rolls. Plain words for the page to put in its own (`t()`). */
@@ -385,6 +397,16 @@ export type LogLine =
     lands: { x: number; z: number }; thrown?: boolean;
     /** The arrow was nocked as part of the shot: for 1 fatigue (`quick`, Bågpil) or free (Snabbskjuten). */
     nock?: 'quick' | 'free';
+    whereRoll?: Roll; part?: BodyPart; result?: HitResult; type?: DamageType;
+    damage?: { weapon: Dice; tactic: number; extra: Dice; armour: number };
+  }
+  | {
+    /**
+     * A spell cast in the mystic phase (plan B9): the roll against its difficulty; failed, it dissipates on the caster
+     * (`dissipation`). Done, the target may dodge (against the cast's result); a hit lands as a blow does.
+     */
+    k: 'cast'; who: string; target: string; spell: string; roll: Roll; rollWhy: PoolWhy; difficulty: number; ok: boolean;
+    dissipation?: Dissipation; how: Defence; defend: Roll | null; defendWhy?: PoolWhy; hit: boolean; advantages: number;
     whereRoll?: Roll; part?: BodyPart; result?: HitResult; type?: DamageType;
     damage?: { weapon: Dice; tactic: number; extra: Dice; armour: number };
   }
@@ -477,7 +499,7 @@ const armsOf = (w: WeaponStats): ('left' | 'right')[] => (w.hands === 2 ? ['left
 const plus = (d: Dice, n: number): Dice => (n === 0 ? d : modify(d, n));
 
 /** Why a change of dice: a tactic, the weapon, picking up, armour's load, or an injury (`PenaltyWhy`). */
-export type ModWhy = 'aim' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
+export type ModWhy = 'flow' | 'hands' | 'aim' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
 
 /** A pool and where it came from: the skill (and its dice, or untrained), then every change in whole dice. */
 export interface PoolWhy {
@@ -948,6 +970,89 @@ function load(f: Fighter, spent: Set<string>, rng: Rng, log: LogLine[]): void {
   log.push({ k: 'load', who: f.id, item: f.weapon.id, ok: !!roll.success, roll, ...(fast ? {} : { slow: true }) });
 }
 
+// ── Magic (B9) ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A spell that can be cast in a fight, if they know it, or null. */
+function fightSpell(f: Fighter, id: string, rules: Pick<FightRules, 'spells'>): (SpellBase & { fight: NonNullable<SpellBase['fight']> }) | null {
+  const s = rules.spells?.[id];
+  return s?.fight && f.spells?.includes(id) && (f.pools[s.skill]?.n ?? 0) > 0 ? (s as SpellBase & { fight: NonNullable<SpellBase['fight']> }) : null;
+}
+
+/** The spells they could cast at someone now: known, in reach, in sight. */
+export function castable(f: Fighter, t: Fighter, rules: Pick<FightRules, 'spells' | 'lineOf'>): string[] {
+  return (f.spells ?? []).filter((id) => {
+    const s = fightSpell(f, id, rules);
+    return !!s && dist(f, t) <= s.fight.reach && (!rules.lineOf || rules.lineOf(f, t) !== null);
+  });
+}
+
+/**
+ * The pool for a cast and why: the aspect's skill, the flow where they stand (very weak −2D6 … extreme +3D6), −1D6 with
+ * anything in their hands (the rules want both free, save a focus), pain and wounds as on any mystic roll. Null where
+ * the flow is dead.
+ */
+export function castWhy(f: Fighter, spell: SpellBase, rules: Pick<FightRules, 'flowFor'>): PoolWhy | null {
+  const flow = flowDice(rules.flowFor?.(f.id, spell.aspect) ?? 0);
+  if (flow === null) return null;
+  return poolWhy(f, spell.skill, [{ why: 'flow', n: flow }, { why: 'hands', n: f.weapon || f.shield ? -1 : 0 }], { kind: 'mystic' });
+}
+
+/** One cast: the roll; failed, a dissipation on the caster; done, the target dodges against its result, and a hit lands. */
+function castAt(fight: Fight, f: Fighter, t: Fighter, spell: SpellBase & { fight: NonNullable<SpellBase['fight']> }, rules: FightRules, rng: Rng, log: LogLine[]): void {
+  const why = castWhy(f, spell, rules);
+  if (!why) return;
+  const roll = rollOpen(why.dice, rng, 'Cast');
+  const ok = roll.total >= spell.difficulty;
+  const base = { k: 'cast' as const, who: f.id, target: t.id, spell: spell.id, roll, rollWhy: why, difficulty: spell.difficulty, ok };
+  if (!ok) {
+    const level = rules.flowFor?.(f.id, spell.aspect) ?? 0;
+    const d = rules.dissipation ? dissipate(level, pool(f, 'Harmonisera'), rules.dissipation, rng) : undefined;
+    if (d?.row) {
+      if (d.row.fatigue) tire(f, d.row.fatigue, 'magic');
+      if (d.row.effects?.length) f.injuries = applyEffects(f.injuries, d.row.effects, rng).injuries;
+    }
+    log.push({ ...base, ...(d ? { dissipation: d } : {}), how: 'none', defend: null, hit: false, advantages: 0 });
+    return;
+  }
+  // The only defence is what the spell forces: a dodge, against the cast's result (outside their phase, +1 fatigue).
+  const dp = spell.fight.dodge && canAct(t) ? shotDefence({ ...t, shield: null }, 'dodge') : null;
+  const def = dp ? rollOpen(dp.dice, rng, 'Defence') : null;
+  if (def) tire(t, 1, 'outside');
+  const hit = !def || roll.total >= def.total;
+  const adv = hit ? advantages(roll.total - Math.max(spell.difficulty, def?.total ?? 0)) : 0;
+  const line: Extract<LogLine, { k: 'cast' }> = { ...base, how: def ? 'dodge' : 'none', defend: def, ...(def ? { defendWhy: dp!.why } : {}), hit, advantages: adv };
+  if (!hit) {
+    log.push(line);
+    return;
+  }
+  // A hit: the spell's damage, +1D6 for each advantage; worn armour as the type allows.
+  const dice = { n: spell.fight.damage, mod: 0 }, extra = { n: adv, mod: 0 };
+  const whereRoll = rollTable(10, rng, 'Where');
+  const part = hitPart(whereRoll.total);
+  const type = spell.fight.type;
+  const armour = armourAgainst(t, part, type, 0);
+  const result = rollHit({ type, damage: dice, extra, part, armour, ...(spell.fight.burn ? { burn: spell.fight.burn } : {}), vitality: pool(t, 'attr:Livskraft'), victim: t.injuries }, rules.tables, rng);
+  t.injuries = result.after;
+  Object.assign(line, { part, result, type, whereRoll, damage: { weapon: dice, tactic: 0, extra, armour } });
+  log.push(line);
+  if (result.after.dead) dropFrom(fight, t, [undefined], rng, log);
+}
+
+/** The mystic phase (the book's third, after the melee): everyone who chose to cast and can, quickest first. Returns who cast. */
+function mysticPhase(fight: Fight, choices: Record<string, Choice>, busy: Set<string>, rules: FightRules, rng: Rng, log: LogLine[]): void {
+  const casters = fight.fighters.filter((f) => canAct(f) && choices[f.id]?.cast && !busy.has(f.id));
+  const quick = new Map(casters.length > 1 ? casters.map((f) => [f.id, reactionRoll(f, rng).total]) : []);
+  casters.sort((a, b) => (quick.get(b.id) ?? 0) - (quick.get(a.id) ?? 0));
+  for (const f of casters) {
+    if (!canAct(f) || fight.winner !== null) continue;
+    const c = choices[f.id].cast!;
+    const t = byId(fight, c.target);
+    const s = fightSpell(f, c.spell, rules);
+    if (!t || !s || !canAct(t) || t.side === f.side || !castable(f, t, rules).includes(c.spell)) continue;
+    castAt(fight, f, t, s, rules, rng, log);
+  }
+}
+
 /** Who attacks next round, after the defender's tactic and the result (p. 89). */
 function swaps(defence: DefenceTactic, hit: boolean, margin: number): boolean {
   if (defence === 'counter') return true;
@@ -1158,7 +1263,7 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
   const next = new Map<Melee, { side: number; why?: 'counter' | 'held' | 'careful' | 'turn' }>();
   for (const m of [...fight.melees]) {
     if (fight.winner !== null && fight.spared) break;
-    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !shot.has(a.id) && !spent.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand);
+    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !shot.has(a.id) && !spent.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand && !choices[a.id]?.cast);
     const defenders = m.ids.map((id) => byId(fight, id)!).filter((d) => d && d.side !== m.attacker && canAct(d));
     if (!attackers.length || !defenders.length) continue;
     // Breaking off (not in the round it opened, not while down): step back out of the sub-fight.
@@ -1233,6 +1338,9 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
       }
     }
   }
+
+  // The mystic phase (plan B9): spells cast as the main action, after the blows.
+  if (fight.winner === null) mysticPhase(fight, choices, new Set([...busy, ...shot, ...spent, ...fight.fighters.filter((f) => choices[f.id]?.plead || choices[f.id]?.demand).map((f) => f.id)]), rules, rng, log);
 
   // The end of the phase: fire and bleeding, the shock roll; short effects from before this phase wear off.
   for (const f of fight.fighters) {

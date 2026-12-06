@@ -1,8 +1,9 @@
 import { styleFor } from '../../content/combat';
+import { SPELLS } from '../../content/magic';
 import { SKILL_SETS, rollableName } from '../../content/rollables';
 import { diceText } from '../../core/chargen/tables';
 import {
-  ADJACENT, type Choice, type Fighter, PICKUP_REACH, PLEA_SKILLS, RUN, WALK, between, canAct, canHold, demandDifficulty, holding, meleeOf, needsLoading, pleaDifficulty,
+  ADJACENT, type Choice, type Fighter, castWhy, castable, PICKUP_REACH, PLEA_SKILLS, RUN, WALK, between, canAct, canHold, demandDifficulty, holding, meleeOf, needsLoading, pleaDifficulty,
   rangedOf, roleOf,
 } from '../../core/combat';
 import type { Style } from '../../core/fightmind';
@@ -186,6 +187,7 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
   // They offered to yield: accept, or choose anything else and fight on.
   if (fight.offer === foeId) out.push({ key: 'accept', label: t('fight.accept', 'Accept their surrender'), go: done.accept });
   const role = roleOf(fight, 'hero');
+  out.push(...spells(ctx, role === 'defender'));
   out.push(demand(ctx, role === 'defender'));
   out.push(plea(ctx, role === 'defender'));
   if (role === 'free') {
@@ -196,6 +198,29 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
     if (between(fight, 'hero', foeId) > 12) out.push({ key: 'flee', label: t('fight.flee', 'Get away'), small: t('fight.fleeD', 'end the fight'), go: done.end });
   }
   return out;
+}
+
+/**
+ * Your spells that can be cast in a fight (plan B9), the main action in the mystic phase, after the blows: each with
+ * your dice (the aspect's skill and the flow where you stand, −1D6 with anything in your hands) and, on easy, what it
+ * must beat. Greyed when the foe is out of reach or sight, or the flow is dead. A defender still defends.
+ */
+function spells(ctx: FightCtx, defending: boolean): Move[] {
+  const fight = ctx.s.fight!;
+  const me = fight.fighters[0], foe = fight.fighters[1];
+  return (me.spells ?? []).flatMap((id) => {
+    const s = SPELLS[id];
+    if (!s?.fight) return [];
+    const why = castWhy(me, s, ctx.rules);
+    const can = !!why && canAct(foe) && castable(me, foe, ctx.rules).includes(id);
+    const small = !why ? t('fight.cast.dead', 'the flow is dead here')
+      : !castable(me, foe, ctx.rules).includes(id) ? t('fight.cast.far', 'out of reach or sight ({m} m)', { m: s.fight.reach })
+        : t('fight.cast.D', '{skill} {dice}{vs}', { skill: rollableName(s.skill), dice: diceText(why.dice), vs: ctx.level().foeExact ? t('fight.pleavs', ' against {d}', { d: s.difficulty }) : '' });
+    return [{
+      key: `cast:${id}`, label: t('fight.castN', 'Cast {spell}', { spell: t(`spell.${id}.name`, s.name) }), small,
+      go: can ? () => ctx.play(withSide(ctx, { cast: { spell: id, target: foe.id }, ...(defending ? { defend: 'standard' as const } : {}) })) : null,
+    }];
+  });
 }
 
 /**

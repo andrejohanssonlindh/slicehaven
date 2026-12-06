@@ -16,7 +16,8 @@ const STUCK = 30;
 const LOOSE_AT = 1.4;
 const RISE = 0.05;
 
-export type MissileKind = 'arrow' | 'bolt' | 'thrown';
+/** `fire`: a dart of flame (a spell, B9): a glowing core in a halo, flying straight. */
+export type MissileKind = 'arrow' | 'bolt' | 'thrown' | 'fire';
 
 interface Flight {
   mesh: THREE.Object3D;
@@ -33,8 +34,16 @@ interface Flight {
 const SHAFT = new THREE.MeshBasicMaterial({ color: 0x7a5a3a });
 const FLETCH = new THREE.MeshBasicMaterial({ color: 0xd8d0c0 });
 
+const FLAME_CORE = new THREE.MeshBasicMaterial({ color: 0xfff0a0 });
+const FLAME_HALO = new THREE.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.6, depthWrite: false });
+
 function arrowMesh(kind: MissileKind): THREE.Object3D {
   const g = new THREE.Group();
+  if (kind === 'fire') {
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.22), FLAME_CORE));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.4), FLAME_HALO));
+    return g;
+  }
   const len = kind === 'bolt' ? 0.4 : kind === 'thrown' ? 0.5 : 0.75;
   const thick = kind === 'thrown' ? 0.04 : 0.015;
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(thick, thick, len), SHAFT);
@@ -65,7 +74,7 @@ export class Missiles {
     const mesh = arrowMesh(kind);
     this.group.add(mesh);
     return new Promise((done) => {
-      this.flying.push({ mesh, from, to, t: 0, seconds: Math.max(SHORTEST, d / PACE) / speed, arc: d * RISE, spin: kind === 'thrown', done, stick });
+      this.flying.push({ mesh, from, to, t: 0, seconds: Math.max(SHORTEST, d / PACE) / speed, arc: kind === 'fire' ? 0 : d * RISE, spin: kind === 'thrown', done, stick });
       this.place(this.flying[this.flying.length - 1]);
     });
   }

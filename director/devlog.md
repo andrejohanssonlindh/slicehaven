@@ -2,6 +2,18 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Spells in a fight (B9, second slice)
+
+- **The mystic phase**, after the blows, as in the book. Casting is the main action: the aspect's skill plus the flow where you stand, −1D6 with anything in your hands. A failed cast dissipates on the caster right there.
+- **Fire dart** (a new mystery, *The fire-lance*): at someone within 25 m in sight. They may dodge against the cast. A hit is 3D6 fire damage plus 1D6 an advantage, told like a blow (where it lands, the damage, the burn wound). A dart of flame flies.
+- **Your panel:** *Cast Fire dart* under *Other*.
+- **The field:** the brigands have a **fire-witch** who flings darts from afar and keeps her distance.
+- **Battles:** those who arrive late now **join** (before, a battle could start with two brigands who gave up while the rest were still marching up).
+- **Try it:**
+  - In the arena: make a character with Sensing and Pyrotropy, pick *The fire-lance* in the creator, and fight the gladiator.
+  - On the field: blow the horn and watch the witch.
+- The hedge witch in the Hamlet knows Fire dart too.
+
 ## 2026-12-06 — Magic: the first slice (B9)
 
 - **Casting is an action.** A spell is one data file, made into a verb. It is offered only to someone reshaped (Sensing) who learned its mystery. The roll is the aspect's skill plus the flow where they stand (from the filament field), with −1D6 when wet for fire. Where the flow is dead, nothing can be cast. A failed cast **dissipates** (strength from the flow, less a Harmonizing roll, then our own table): from a ringing head up to everything round you catching fire.

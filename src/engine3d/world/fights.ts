@@ -66,6 +66,16 @@ export class Fights {
     for (const id of ids) if (this.canStand(id)) w.figures.play(id, 'guard');
   }
 
+  /** Someone arrives at a battle going on and joins this side (they were out of reach when it began). */
+  joinBattle(id: string, side: number): void {
+    if (!this.fighting) return;
+    this.fighting.add(id);
+    this.sides.set(id, side);
+    const c = this.w.cast.find((x) => x.who.id === id);
+    if (c) c.mind.actor.legs = [];
+    if (this.canStand(id)) this.w.figures.play(id, 'guard');
+  }
+
   /** Are these two on opposite sides of the fight going on? */
   foes(a: string, b: string): boolean {
     const sa = this.sides.get(a), sb = this.sides.get(b);

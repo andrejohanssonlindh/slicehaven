@@ -2,7 +2,7 @@ import type { Dice } from './chargen/tables';
 import { type Roll, rollTest } from './dice';
 import type { Rng } from './rng';
 import type { AspectId } from './filaments';
-import type { Effect } from './damage';
+import type { BurnKind, DamageType, Effect } from './damage';
 
 /**
  * Magic (plan B9; design `director/design/magic.md`): the parts of the rules about casting, with no world in them.
@@ -79,6 +79,11 @@ export interface SpellBase {
   /** The aspect's skill rolled (`Pyrotropi`). */
   skill: string;
   difficulty: number;
+  /**
+   * How it is cast in a fight, if it can be (the mystic phase, after the melee): at someone within `reach` metres in
+   * sight; `damage` dice of a type (+1D6 an advantage); `dodge`: the target may dodge against the cast's result.
+   */
+  fight?: { reach: number; damage: number; type: DamageType; burn?: BurnKind; dodge?: true };
 }
 
 /** A mystery (`content/magic/mysteries/`): three related spells, learned together. */

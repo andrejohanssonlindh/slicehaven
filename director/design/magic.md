@@ -65,9 +65,16 @@ Not in the first slice: prayers (channelling), rituals, improvising, other aspec
 - the gates `reshaped` and `in-sight`: `content/actions/gates/magic.ts`;
 - the map's people know spells from their sheet's `mysteries`; `tendfire` tries *Kindle* first.
 
+**In a fight (second slice, the same day):**
+- **The mystic phase**, after the blows, as in the book: a cast is the main action (an attacker who casts strikes no blow). It's the aspect's skill plus the flow where you stand, **−1D6 with anything in your hands**, against the spell's difficulty. Quickest first when two or more cast.
+- **Fire dart** (*The fire-lance* mystery, ours): someone in sight within 25 m. They may **dodge** against the cast's result (the only defence the rules allow: what the spell forces), +1 fatigue if they do. A hit does **3D6 fire damage, +1D6 an advantage**, through the burn wound table (clothes may catch). Out of a fight it sets a burnable thing alight within 25 m.
+- A failed cast **dissipates** on the caster, in the fight: fatigue and effects at once; a blaze sets what stands round them alight.
+- **Your panel:** under *Other*, **Cast Fire dart** with your dice and, on easy, what it must beat. Greyed when they're out of reach or sight, or the flow is dead.
+- **The map's people:** anyone who knows a fight spell casts it first (the line `cast` at the top of every style). The brigands on the field now have a **fire-witch** (`brigand-witch`, her own style: cast, keep her distance, come no nearer than 20 m, fight only when caught).
+- **Out in a field the fire flow is very weak (−2D6)**: a fire-witch fails often there. Fighting by a fire is where she's strong. That is the aspect's nature as the field has it, and Q56 may change it.
+
 **Not yet:**
-- Advantages don't make a spell bigger yet.
-- No spells in a fight.
+- Advantages don't make a spell bigger out of a fight.
 - No fading.
 - Being seen casting isn't noticed.
 - Sensing shows only fire.
