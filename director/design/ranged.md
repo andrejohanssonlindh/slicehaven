@@ -33,8 +33,15 @@
 - **Thrown weapons** leave the hand and lie where they land: at the target's feet on a hit, a few metres past on a miss.
 - **Drawing a blade with a bow in hand lets the bow fall** (it lies there and can be picked up). The map's people now carry their sheet's sidearm.
 
+## You shooting (second slice, same day)
+Take a bow, crossbow or throwing weapon from the arena's rack (or carry one) and start a fight. While you're free with it:
+- **Offensive** is one button, **Shoot** (or **Throw**), with your dice. On easy it says what you must beat.
+- The **side action** offers **Nock an arrow** (or **Load**, a crossbow's roll) or **Aim**, picked to go with the shot. **Only that** plays the side action alone.
+- The log says the difficulty and why ("against 14 (long range, 32 m, behind cover +8)"), then the dodge or block. The rest reads like a blow.
+- Once they reach you, it's a melee as before: draw a blade, or swing the bow.
+
 ## Not yet (noted)
-- **You can't shoot yet.** The duel panel needs Shoot, Aim and Nock, and a way to pick a target. That's next, then magic.
+- In a duel you shoot at your one foe. Picking a target among several waits until you can join a battle.
 - No arrow counts (quivers never run out); no magazines (the dwarven Krell-spaz).
 - A miss into a melee doesn't hit someone else.
 - Brigands don't throw their knives and axes yet (throwing works in the rules; nobody's mind does it).

@@ -1,3 +1,4 @@
+import type { FightRules } from '../../core/combat';
 import type { Dice } from '../../core/chargen/tables';
 import type { Choice, Fight, Fighter } from '../../core/combat';
 import type { DamageType } from '../../core/damage';
@@ -80,6 +81,8 @@ export interface FightCtx {
   condition: ConditionSheet;
   /** The difficulty's rules (what is shown exactly). */
   level(): (typeof DIFFICULTY_RULES)[keyof typeof DIFFICULTY_RULES];
+  /** The rules the fight is played by (the wound tables, the ground, what stands between two people for a shot). */
+  rules: FightRules;
   /** Fast mode (the setting `fight`): exchanges play at once, dice behind the log. */
   fast(): boolean;
   /** Two taps to act (a touch screen). */

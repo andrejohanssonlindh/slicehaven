@@ -1,4 +1,4 @@
-/* Browser test: a fight in the arena (B8a, B8g F2–F4; a second test runs a fight in dice mode, one roll a step, with two taps to act as on a phone; a third lets the pick timer run out on hard, with two taps to act as on a phone): draw and put away your own weapon; pick a sword (and a shield for the left arm) up off the sand, fight the gladiator round by round in fast mode (each exchange played out, what it did floating up, body outlines, the dice behind a tap on the log; the view swings side-on; every move in your column, Offensive and Defensive, the one you lack greyed with why; the foe mirrored, their move shown when you are quicker (on a phone a bubble over their head, its column on a tap; tabs opening on your role); the side action's folded lists and Other on your side, the middle only the log; weapons noticed on a first look round; the view closer in for the fight; Reaktion rolled as blades cross, moves made together) until one side wins, and what it left (the dead, the injuries) is kept through a reload. */
+/* Browser test: a fight in the arena (B8a, B8g F2–F4, B8d a bow; a second test runs a fight in dice mode, one roll a step, with two taps to act as on a phone; a third lets the pick timer run out on hard, with two taps to act as on a phone): draw and put away your own weapon; pick a sword (and a shield for the left arm) up off the sand, fight the gladiator round by round in fast mode (each exchange played out, what it did floating up, body outlines, the dice behind a tap on the log; the view swings side-on; every move in your column, Offensive and Defensive, the one you lack greyed with why; the foe mirrored, their move shown when you are quicker (on a phone a bubble over their head, its column on a tap; tabs opening on your role); the side action's folded lists and Other on your side, the middle only the log; weapons noticed on a first look round; the view closer in for the fight; Reaktion rolled as blades cross, moves made together) until one side wins, and what it left (the dead, the injuries) is kept through a reload. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
 
@@ -383,4 +383,29 @@ describe('spike3d fight', () => {
     }
     expect(errors).toEqual([]);
   }, 240_000);
+
+  it('a bow (B8d): take one from the rack, nock an arrow and shoot as they come; the shot is told with its range', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?map=arena&nogov', { storage: quick });
+    await page.waitForFunction(() => !!(window as unknown as { spike?: unknown }).spike, undefined, { timeout: 90_000 });
+    const w = (fn: string) => page.evaluate(`(() => { const w = window.spike.world; const fight = window.spike.fight; return ${fn}; })()`);
+    await page.waitForTimeout(1500);
+    const rack = (await w(`(() => {
+      for (const lc of w.chunks.values()) for (const g of lc.standing.objects) if (g.userData.thing?.kind === 'weapon-rack') return w.acting.targetOf(g);
+      return null;
+    })()`)) as { id: string; x: number; z: number };
+    await w(`(w.placeHeroAt(${rack.x}, ${rack.z - 1.4}), window.spike.sheet.open(${JSON.stringify(rack)}), 0)`);
+    await page.click('#act .offers button:has-text("Take something")');
+    await page.click('#act .offers button:has-text("War bow")');
+    expect(await w('w.carrying.holding')).toBe('war-bow');
+    await w(`(window.spike.hero.dice['Båge'] = { n: 6, mod: 0 }, fight.start('gladiator'), 0)`);
+    // Free with a bow: the Offensive group is the shot; the side action nocks (it goes with the shot).
+    await page.waitForSelector('#fight .mine button[data-move="shoot"]', { state: 'attached', timeout: 60_000 });
+    await tapMove(page, '#fight .mine button[data-move="ready"]');
+    await tapMove(page, '#fight .mine button[data-move="shoot"]');
+    if (await page.$('#fight .mine button[data-move="shoot"].armed')) await tapMove(page, '#fight .mine button[data-move="shoot"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#fight .log p')].some((p) => /^You shoot: .* against \d+ \(\w+ range, \d+ m/.test(p.textContent ?? '')), undefined, { timeout: 60_000 });
+    expect(await page.$$eval('#fight .log p', (ps) => ps.some((p) => (p.textContent ?? '').startsWith('You nock an arrow')))).toBe(true);
+    await page.screenshot({ path: `${OUT}/fight-bow.png` });
+    expect(errors).toEqual([]);
+  }, 180_000);
 });

@@ -1,7 +1,8 @@
 import { rollableName } from '../../content/rollables';
 import { diceText } from '../../core/chargen/tables';
 import {
-  type AttackTactic, type Choice, type DefenceTactic, type Fighter, UNTRAINED, attackPool, attackTactics, canAct, defenceOptions, defencePool, meleeOf, roleOf, strikeWays, weaponOf,
+  type AttackTactic, type Choice, type DefenceTactic, type Fighter, UNTRAINED, attackPool, attackTactics, canAct, defenceOptions, defencePool, meleeOf, rangedOf, readyToShoot, roleOf,
+  shotNeed, shotWhy, strikeWays, weaponOf,
 } from '../../core/combat';
 import { totalFatigue } from '../../core/damage';
 import { t } from '../../i18n';
@@ -78,6 +79,8 @@ export function offWhy(ctx: FightCtx, f: Fighter, group: 'attack' | 'defend', mi
   if (fight.winner !== null) return t('fight.why.over', 'The fight is over.');
   if (!canAct(f)) return mine ? t('fight.why.cant', 'You can’t fight now.') : t('fight.why.cantthey', 'They can’t fight now.');
   const role = roleOf(fight, f.id);
+  // Free with a bow, crossbow or thrown weapon (B8d): the Offensive group is the shot.
+  if (role === 'free' && group === 'attack' && rangedOf(f)) return shootWhy(ctx, f, mine);
   if (role === 'free') return mine ? t('fight.why.free', 'Not in reach: close in first, or wait for them.') : t('fight.why.freethey', 'Not in reach.');
   if ((group === 'attack') === (role === 'attacker')) return null;
   if (!mine) return role === 'attacker' ? t('fight.why.theyattack', 'They’re attacking.') : t('fight.why.theydefend', 'They’re defending.');
@@ -88,9 +91,23 @@ export function offWhy(ctx: FightCtx, f: Fighter, group: 'attack' | 'defend', mi
   return role === 'attacker' ? t('fight.why.attacking', 'You’re attacking: {why}.', { why }) : t('fight.why.defending', 'You’re defending: {why}.', { why });
 }
 
+/** The other side's fighter (the duel's two). */
+const otherOf = (ctx: FightCtx, f: Fighter): Fighter | undefined => ctx.s.fight?.fighters.find((o) => o.side !== f.side);
+
+/** Why someone free with a ranged weapon can't shoot this round, or null if they can. */
+function shootWhy(ctx: FightCtx, f: Fighter, mine: boolean): string | null {
+  const foe = otherOf(ctx, f);
+  if (!foe || !canAct(foe)) return t('fight.why.noone', 'No one to shoot at.');
+  if (!readyToShoot(f)) return mine ? t('fight.why.nock', 'Nock an arrow or load first (the side action).') : t('fight.why.nockthey', 'Not loaded.');
+  if (Math.hypot(foe.x - f.x, foe.z - f.z) <= 2) return t('fight.why.tooclose', 'Too close to shoot.');
+  if (!shotNeed(ctx.s.fight!, f, foe, ctx.rules)) return t('fight.why.noshot', 'No shot: out of reach, or something in the way.');
+  return null;
+}
+
 /** Which of someone's buttons their declared choice is (`atk:quick`, `def:parry:counter`, `retreat`), or null. */
 export function litKey(ctx: FightCtx, f: Fighter, other: Fighter, c: Choice): string | null {
   const role = roleOf(ctx.s.fight!, f.id);
+  if (c.shoot) return 'shoot';
   if (role === 'attacker') return c.retreat ? 'retreat' : c.mercy || c.plead ? null : `atk:${c.attack ?? 'standard'}`;
   if (role === 'defender') {
     const tac = c.defend ?? 'standard';
@@ -228,6 +245,16 @@ export function moves(ctx: FightCtx, box: HTMLElement, f0: Fighter, other: Fight
   // Offensive.
   const atkOn = !offWhy(ctx, f, 'attack', mine);
   const ag = group('attack', t('fight.g.attack', 'Offensive'));
+  // Free with a ranged weapon (B8d): one button, the shot, with its dice and (where the difficulty shows) what it must beat.
+  if (roleOf(fight, f.id) === 'free' && rangedOf(f)) {
+    const foe = otherOf(ctx, f);
+    const need = foe && atkOn ? shotNeed(fight, f, foe, ctx.rules) : null;
+    const pool = mine && ctx.s.side?.choice.aim ? shotWhy({ ...f, aim: true }).dice : shotWhy(f).dice;
+    const thrown = weaponOf(f).skill === 'Kastvapen';
+    const label = thrown ? t('fight.throwN', 'Throw') : t('fight.shootN', 'Shoot');
+    const small = need ? (lv.ownExact ? t('fight.shootD', 'against {n} or their dodge', { n: need.total }) : t('fight.shootDw', 'against their dodge and the range')) : '';
+    ag.appendChild(button(`${label}${open ? ` ${diceText(pool)}` : ''}`, small, 'shoot', need && foe ? () => ctx.play(withSide(ctx, { shoot: foe.id })) : null));
+  } else {
   const can = attackTactics(f);
   // A weapon worth striking with more than one way (a rapier's point and edge): pick which, above the tactics. It
   // stays picked from round to round; the damage each would do shows, and armour differs by kind.
@@ -259,6 +286,7 @@ export function moves(ctx: FightCtx, box: HTMLElement, f0: Fighter, other: Fight
     ag.appendChild(b);
   }
   ag.appendChild(button(t('fight.retreatN', 'Retreat'), t('fight.retreatD', 'break off, 5 m back'), 'retreat', atkOn && meleeOf(fight, 'hero') ? () => ctx.play(withSide(ctx, { retreat: true })) : null));
+  }
 
   // Defensive: a row for each way to defend, a column for each tactic.
   const defOn = !offWhy(ctx, f, 'defend', mine);

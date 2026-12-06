@@ -2,7 +2,8 @@ import { styleFor } from '../../content/combat';
 import { SKILL_SETS, rollableName } from '../../content/rollables';
 import { diceText } from '../../core/chargen/tables';
 import {
-  ADJACENT, type Choice, type Fighter, PICKUP_REACH, PLEA_SKILLS, RUN, WALK, between, canAct, canHold, demandDifficulty, holding, pleaDifficulty, roleOf,
+  ADJACENT, type Choice, type Fighter, PICKUP_REACH, PLEA_SKILLS, RUN, WALK, between, canAct, canHold, demandDifficulty, holding, meleeOf, needsLoading, pleaDifficulty,
+  rangedOf, roleOf,
 } from '../../core/combat';
 import type { Style } from '../../core/fightmind';
 import { t } from '../../i18n';
@@ -33,7 +34,7 @@ export interface Move {
 
 /** One of the side action's lists, or a side action on its own (`items` empty, `go` set). */
 export interface SideEntry {
-  id: 'move' | 'draw' | 'pickUp' | 'look';
+  id: 'move' | 'draw' | 'pickUp' | 'look' | 'ready';
   label: string;
   /** Why it is empty, or what it costs. */
   small: string;
@@ -61,8 +62,11 @@ export function afterSide(ctx: FightCtx, me: Fighter): Fighter {
   return item && canHold(me, item) ? holding(me, item) : me;
 }
 
-/** Is the side action the whole round (free), or picked first to go with a blow or defence (a melee)? */
-const sideIsRound = (ctx: FightCtx): boolean => roleOf(ctx.s.fight!, 'hero') === 'free';
+/**
+ * Is the side action the whole round (free), or picked first to go with a blow or defence (a melee), or with a shot
+ * (free with a ranged weapon in hand, B8d: aim, then shoot)?
+ */
+const sideIsRound = (ctx: FightCtx): boolean => roleOf(ctx.s.fight!, 'hero') === 'free' && !rangedOf(ctx.s.fight!.fighters[0]);
 
 /** Can the side action be taken now: the hero can act, it is their pick, and blades haven't just crossed (it was taken before). */
 export function sideWhy(ctx: FightCtx): string | null {
@@ -131,6 +135,18 @@ export function sideEntries(ctx: FightCtx): SideEntry[] {
     items: near.map((g) => sideMove(ctx, `pickup:${g.id}`, t('fight.pickupthe', 'The {name}', { name: ctx.kindName(g.id) }), { pickUp: g.id })),
   });
 
+  // A ranged weapon in hand, free (B8d): nock or load it, or aim (+2) to go with the shot.
+  const r = rangedOf(me);
+  if (r && !meleeOf(fight, 'hero')) {
+    const reload = r.ranged?.reload;
+    const ready = needsLoading(me)
+      ? reload
+        ? sideMove(ctx, 'load', t('fight.side.load', 'Load'), { load: true }, t('fight.side.loadD', '{skill} against {x}; under 3 advantages it takes the shot', { skill: rollableName(r.skill), x: reload }))
+        : sideMove(ctx, 'nock', t('fight.side.nock', 'Nock an arrow'), { load: true }, r.props.Snabbskjuten ? t('fight.side.nockfree', 'or shoot without: it costs nothing') : r.props.Bågpil ? t('fight.side.nockquick', 'or shoot without: +1 fatigue') : t('fight.side.nockD', 'before you can shoot'))
+      : sideMove(ctx, 'aim', t('fight.side.aim', 'Aim'), { aim: true }, r.props.Lättsiktad ? t('fight.side.aimeasy', '+1D6 on the shot') : t('fight.side.aimD', '+2 on the shot'));
+    out.push({ id: 'ready', label: ready.label, small: ready.small ?? '', items: [], go: ready.go!, instant: ready.instant });
+  }
+
   const look = sideMove(ctx, 'look', t('fight.side.look', 'Look around'), {}, t('fight.side.lookD', 'Alertness +1D6: what lies about'), true);
   out.push({ id: 'look', label: look.label, small: look.small ?? '', items: [], go: look.go!, instant: look.instant });
   return out;
@@ -173,7 +189,10 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
   out.push(demand(ctx, role === 'defender'));
   out.push(plea(ctx, role === 'defender'));
   if (role === 'free') {
-    out.push({ key: 'hold', label: t('fight.hold', 'Hold your ground'), small: t('fight.holdD', 'let them come'), go: () => ctx.play({}) });
+    // (With a side action picked to go with a shot, this plays it alone.)
+    out.push(ctx.s.side
+      ? { key: 'hold', label: t('fight.sideonly', 'Only that'), small: t('fight.sideonlyD', 'the side action, no shot'), go: () => ctx.play(withSide(ctx, {})) }
+      : { key: 'hold', label: t('fight.hold', 'Hold your ground'), small: t('fight.holdD', 'let them come'), go: () => ctx.play({}) });
     if (between(fight, 'hero', foeId) > 12) out.push({ key: 'flee', label: t('fight.flee', 'Get away'), small: t('fight.fleeD', 'end the fight'), go: done.end });
   }
   return out;

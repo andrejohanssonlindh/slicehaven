@@ -2,6 +2,12 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — You can shoot (B8d, second slice)
+
+- In a fight with a bow, crossbow or throwing weapon in hand, the **Offensive** group is **Shoot** (or **Throw**). The **side action** offers **Nock an arrow** (or **Load** for a crossbow) or **Aim**, picked to go with the shot. The log says what the shot had to beat and why (range, metres, cover).
+- **Try it:** in the arena, take the **War bow** from the rack (Take something…), start a fight, nock and shoot as the gladiator comes. On easy the button says what you must beat.
+- A new browser test: take the bow, nock, shoot, and the shot is told with its range. The rapier test gets more rounds to find its two blows (its dice are fresh each run).
+
 ## 2026-12-06 — Ranged combat: archers in battles (B8d, first slice)
 
 - **Shots in the rules.** There is now a ranged phase before the melee, as in the book. Whoever is free with a bow, crossbow or thrown weapon ready shoots, quickest first. The difficulty comes from metres (short to 10 m, medium to 25, long to 50, very long to 100). It is harder if the target is in a melee, ran, has a shield, or stands just behind something low, and in wind. The target dodges or blocks, and the shot has to beat whichever is higher. Aim, nock and load (a crossbow, with a roll) are side actions. Thrown weapons lie where they land. Someone charging an archer is shot at on the way in.

@@ -74,3 +74,8 @@ export function intentOf(ctx: FightCtx, id: string, c: Choice): string {
   else if (!parts.length) parts.push(t('fight.means.hold', 'hold their ground'));
   return parts.join(t('fight.means.then', ' and then '));
 }
+
+/** The range bands in words (B8d). */
+export const BANDS: Record<string, string> = { adjacent: 'adjacent', short: 'short range', medium: 'medium range', long: 'long range', veryLong: 'very long range' };
+/** What makes a shot harder, in words. */
+export const COVERS: Record<string, string> = { melee: 'in a melee', running: 'running', cover: 'behind cover', shield: 'their shield', wind: 'wind', size: 'size' };

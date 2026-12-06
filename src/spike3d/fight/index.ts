@@ -99,15 +99,17 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
       return k && THINGS.has(k) ? thingName(THINGS.get(k)) : t('fight.aweapon', 'weapon');
     },
     vitalityOf: (f: Fighter): Dice => f.pools['attr:Livskraft'] ?? { n: 2, mod: 0 },
+    // What stands between two people for a shot comes from the world (B8d): trunks and walls stop it, low things cover.
+    rules: { tables: WOUND_TABLES, ground: GROUND, lineOf: (a, b) => world().sight.shotLine(a, b) },
     log: (text, kind) => playback.log(text, kind),
     refresh: () => refresh(),
     play: (mine) => play(mine),
     fitView: (span, w, h) => view.fit(span, w, h),
   };
+  const rules: FightRules = ctx.rules;
   const playback = makePlayback(ctx);
   const tabs = makeTabs(ctx);
   const timer = makeTimer(ctx);
-  const rules: FightRules = { tables: WOUND_TABLES, ground: GROUND };
 
   window.addEventListener('resize', () => { layout(ctx); aimView(ctx); });
   el.usCard.addEventListener('click', () => { if (s.fight) condition.open(s.fight.fighters[0].injuries, ctx.vitalityOf(s.fight.fighters[0]), undefined, s.seen.hero); });
@@ -177,7 +179,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
       const r = seizeInitiative(s.fight);
       s.fight = r.fight;
       await playback.show(r.log, world());
-      if (s.fight.upper === 0) s.pending = chooseFor(s.fight, s.foeId, foeStyle(ctx), FIGHT_MINDS, ctx.rng);
+      if (s.fight.upper === 0) s.pending = chooseFor(s.fight, s.foeId, foeStyle(ctx), FIGHT_MINDS, ctx.rng, undefined, rules);
       s.busy = false;
     }
     refresh();
@@ -205,7 +207,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     // Choosing anything but accepting their offer to yield refuses it: they fight on.
     if (s.fight.offer) s.fight = refuseYield(s.fight, s.fight.offer);
     // With the upper hand they declared already (`pending`); without it, they choose knowing yours.
-    const theirs = s.pending ?? chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, s.fight.upper === 1 ? mine : undefined);
+    const theirs = s.pending ?? chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, s.fight.upper === 1 ? mine : undefined, rules);
     s.pending = null;
     s.plan = null;
     w.markSpot(null);
@@ -227,7 +229,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     const me = s.fight.fighters[0];
     if (s.fight.winner !== null && s.fight.winner !== 0 && me.injuries.out && !me.injuries.dead) {
       // They won and you are down: they finish it if their style does, else they leave you be.
-      const next = chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng);
+      const next = chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, undefined, rules);
       if (next.mercy || next.move) return play({});
       ctx.log(t('fight.spared', '{name} leaves you lying there.', { name: ctx.Name(s.foeId) }), 'bad');
     }

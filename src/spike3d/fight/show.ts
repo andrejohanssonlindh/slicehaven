@@ -9,7 +9,7 @@ import { showRolls } from '../../ui/dice';
 import { effectText, partName, poolText, riskText } from '../condition';
 import { cards } from './columns';
 import { type FightCtx, cap } from './ctx';
-import { HOW, VERDICT, hitWord, rollText } from './words';
+import { BANDS, COVERS, HOW, VERDICT, hitWord, rollText } from './words';
 
 /**
  * Showing a round (B8g F3, F4): the world plays it out (walks, strikes met by parries, flinches, falls), what a blow
@@ -18,6 +18,9 @@ import { HOW, VERDICT, hitWord, rollText } from './words';
  */
 
 type Attack = Extract<LogLine, { k: 'attack' }>;
+type Shot = Extract<LogLine, { k: 'shot' }>;
+/** A miss the defence made (it beat the difficulty) was dodged or blocked; else the shot went wide. */
+const saved = (l: Shot): boolean => !l.hit && l.how !== 'none' && (l.defend?.total ?? 0) > l.need.total;
 
 /** What the end of a round did to someone, said of you and of anyone else ("You are knocked out", "Arruns bleeds"). */
 const END_NOTE: Record<string, [you: string, they: string]> = {
@@ -139,7 +142,7 @@ export function makePlayback(ctx: FightCtx): Playback {
    * miss floats up; with `landed` (fast mode) what the hit did floats up and lands on their outline too (in dice mode
    * that waits for the where and damage rolls). Then a moment to take it in.
    */
-  async function exchange(l: Attack, landed: boolean): Promise<void> {
+  async function exchangeBlow(l: Attack, landed: boolean): Promise<void> {
     const w = ctx.world();
     // The point or the edge: a thrust has its own motion (a weapon with none thrusts as it strikes).
     const blow: MotionAct = l.with === 'thrust' ? 'thrust' : 'strike';
@@ -166,15 +169,42 @@ export function makePlayback(ctx: FightCtx): Playback {
     await sleep(landed || !l.hit ? 1100 : 500);
   }
 
+  /**
+   * A shot played out (B8d): the shooter looses, the arrow (or the thrown weapon) flies, the target dodges or blocks
+   * if that saved them, or is hit (as a blow: a flinch, a stagger, a fall). With `landed` what it did floats up.
+   */
+  async function exchangeShot(l: Shot, landed: boolean): Promise<void> {
+    const w = ctx.world();
+    const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
+    w.figures.play(l.who, 'thrust');
+    await sleep(250);
+    const skill = ctx.s.fight?.fighters.find((f) => f.id === l.who)?.weapon?.weapon?.skill;
+    if (l.thrown && from) w.gear.dropAt(l.who, l.item, from.x, from.z);
+    if (saved(l)) setTimeout(() => w.figures.play(l.target, l.how as MotionAct), 150);
+    if (from && to) await w.missiles.fly(from, l.hit ? to : l.lands, l.thrown ? 'thrown' : skill === 'Armborst' ? 'bolt' : 'arrow', 1, !l.hit && !l.thrown);
+    if (l.thrown) w.gear.dropAt(l.who, l.item, l.lands.x, l.lands.z);
+    if (!l.hit) float(l.target, saved(l) ? t(`fight.verdict.${l.how}`, VERDICT[l.how]) : t('fight.wide', 'wide'), 'miss');
+    else if (l.result) {
+      const r = l.result;
+      if (goingDown.has(l.target) || r.after.out || r.after.dead || r.after.short.includes('fall')) { if (!w.figures.isLying(l.target)) w.figures.play(l.target, 'fall'); }
+      else if (r.net > 0) w.figures.play(l.target, r.serious || r.fatigue >= 3 ? 'stagger' : 'flinch');
+      if (landed) {
+        seeHit(l);
+        floatHit(l);
+      }
+    }
+    await sleep(landed || !l.hit ? 900 : 400);
+  }
+
   /** A blow that got through is seen: it goes on their outline. */
-  function seeHit(l: Attack): void {
+  function seeHit(l: Attack | Shot): void {
     if (!l.hit || !l.result || l.result.net <= 0) return;
     (ctx.s.seen[l.target] ??= []).push({ part: l.result.part, type: l.type ?? 'cut', serious: !!l.result.serious });
     cards(ctx);
   }
 
   /** What a hit did, floating up over them: the damage on easy (and a serious wound under it), else a word (Q50). */
-  function floatHit(l: Attack): void {
+  function floatHit(l: Attack | Shot): void {
     const r = l.result;
     if (!r) return;
     if (ctx.level().foeExact) float(l.target, String(Math.max(0, r.net)), 'hit', r.serious ? t('fight.w.serious', 'serious wound') : '');
@@ -187,23 +217,31 @@ export function makePlayback(ctx: FightCtx): Playback {
    * lands (D10), and the blow lands on their outline; the damage, less armour, and it floats up; the serious wound's
    * D10 with the death roll and breaks. The log line for each step is written once its dice have landed.
    */
-  async function showAttack(l: Attack): Promise<void> {
+  async function showAttack(l: Attack | Shot): Promise<void> {
     const lv = ctx.level();
     const dice = !ctx.fast();
     const atkMine = l.who === 'hero', defMine = l.target === 'hero';
     const openPools = (id: string) => id === 'hero' || lv.foeExact;
-    const tactic = l.tactic === 'standard' ? '' : ` (${t(`fight.tac.${l.tactic}`, l.tactic === 'quick' ? 'quick' : 'powerful')})`;
+    const shot = l.k === 'shot';
+    const tactic = l.k === 'shot' || l.tactic === 'standard' ? '' : ` (${t(`fight.tac.${l.tactic}`, l.tactic === 'quick' ? 'quick' : 'powerful')})`;
     const atkText = openPools(l.who) ? `${poolText(l.attackWhy)} = ${l.attack.total}` : String(l.attack.total);
     const how = t(`fight.how.${l.how}`, HOW[l.how]);
     const defText = !l.defend ? t('fight.nodefence', 'no defence') : openPools(l.target) ? `${how} ${poolText(l.defendWhy!)} = ${l.defend.total}` : `${how} ${l.defend.total}`;
     const verdict = l.hit
-      ? l.defend && l.attack.total === l.defend.total ? t('fight.tie', 'a tie: the attacker wins it') : t('fight.hits', 'it hits')
-      : t(`fight.verdict.${l.how}`, VERDICT[l.how]);
-    // (A thrust is said as one: the point, not the edge.)
-    const verb = l.with === 'thrust'
-      ? of(l.who, ['fight.thrust.you', 'You thrust{tactic}'], ['fight.thrusts', '{who} thrusts{tactic}'], { tactic })
-      : of(l.who, ['fight.strike.you', 'You strike{tactic}'], ['fight.strikes', '{who} strikes{tactic}'], { tactic });
-    const line = `${verb}: ${atkText} ${t('fight.against', 'against {whose}', { whose: whose(l.target) })} ${defText}: ${verdict}.`;
+      ? !shot && l.defend && l.attack.total === l.defend.total ? t('fight.tie', 'a tie: the attacker wins it') : t('fight.hits', 'it hits')
+      : l.k === 'shot' && !saved(l) ? t('fight.goeswide', 'it goes wide') : t(`fight.verdict.${l.how}`, VERDICT[l.how]);
+    // (A thrust is said as one: the point, not the edge. A shot or a throw as itself.)
+    const verb = l.k === 'shot'
+      ? l.thrown ? of(l.who, ['fight.throw.you', 'You throw'], ['fight.throws', '{who} throws']) : of(l.who, ['fight.shoot.you', 'You shoot'], ['fight.shoots', '{who} shoots'])
+      : l.with === 'thrust'
+        ? of(l.who, ['fight.thrust.you', 'You thrust{tactic}'], ['fight.thrusts', '{who} thrusts{tactic}'], { tactic })
+        : of(l.who, ['fight.strike.you', 'You strike{tactic}'], ['fight.strikes', '{who} strikes{tactic}'], { tactic });
+    // A shot is against the higher of its difficulty (the band, cover…) and the defence.
+    const against = l.k === 'shot'
+      ? `${t('fight.shotneed', 'against {n} ({why})', { n: l.need.total, why: needWhy(l) })}${l.defend ? `, ${whose(l.target)} ${defText}` : ''}`
+      : `${t('fight.against', 'against {whose}', { whose: whose(l.target) })} ${defText}`;
+    const line = `${verb}: ${atkText} ${against}: ${verdict}.`;
+    const exchange = (x: Attack | Shot, landed: boolean) => (x.k === 'shot' ? exchangeShot(x, landed) : exchangeBlow(x, landed));
 
     // 1. Who hits: the attack, the defence written beside it.
     const rolls: Roll[] = [{ ...l.attack, label: t('fight.attackroll', '{who}: attack', { who: ctx.Name(l.who) }) }];
@@ -259,6 +297,13 @@ export function makePlayback(ctx: FightCtx): Playback {
     }
   }
 
+  /** Why a shot's difficulty is what it is: "long, 32 m, behind cover +8". */
+  function needWhy(l: Shot): string {
+    const band = t(`fight.band.${l.need.band}`, BANDS[l.need.band]);
+    const mods = l.need.mods.map((m) => `${t(`fight.cover.${m.why}`, COVERS[m.why])} +${m.n}`);
+    return [band, `${l.need.metres.toFixed(0)} m`, ...mods].join(', ');
+  }
+
   /** Show a round: moves walked, each blow step by step, things dropped and picked up, who went down. */
   async function show(lines: LogLine[], w: SpikeWorld): Promise<void> {
     const fight = () => ctx.s.fight!;
@@ -310,9 +355,23 @@ export function makePlayback(ctx: FightCtx): Playback {
           break;
         }
         case 'attack':
+        case 'shot':
           await settle(w);
           await showAttack(l);
           break;
+        case 'aim':
+          log(of(l.who, ['fight.aim.you', 'You take aim.'], ['fight.aims', '{who} takes aim.']), l.who === 'hero' ? 'you' : 'they');
+          break;
+        case 'load': {
+          const roll = l.roll ? said(l.roll, l.who, 'Reload') : '';
+          if (l.roll) await reveal([{ ...l.roll, label: t('fight.reloadroll', '{who}: reload', { who: ctx.Name(l.who) }) }], [l.who === 'hero']);
+          const text = !l.roll ? of(l.who, ['fight.nock.you', 'You nock an arrow'], ['fight.nocks', '{who} nocks an arrow'])
+            : !l.ok ? of(l.who, ['fight.reloadfail.you', 'You fumble the reload'], ['fight.reloadfail', '{who} fumbles the reload'])
+              : l.slow ? of(l.who, ['fight.reloadslow.you', 'You load, and it takes the round'], ['fight.reloadslow', '{who} loads, and it takes the round'])
+                : of(l.who, ['fight.reload.you', 'You load quickly'], ['fight.reloads', '{who} loads quickly']);
+          log(`${text}${roll}.`, l.who === 'hero' ? 'you' : 'they');
+          break;
+        }
         case 'drop':
           w.gear.dropAt(l.who, l.item, l.at.x, l.at.z);
           w.senses.notice(l.item); // (seen falling)
@@ -390,7 +449,7 @@ export function makePlayback(ctx: FightCtx): Playback {
           break;
       }
       // Injuries show on the bodies and the cards as they happen (lying down when out).
-      if (l.k === 'attack' || l.k === 'end' || l.k === 'mercy') {
+      if (l.k === 'attack' || l.k === 'shot' || l.k === 'end' || l.k === 'mercy') {
         for (const f of fight().fighters) w.fights.setInjuries(f.id, f.injuries);
         cards(ctx);
       }
