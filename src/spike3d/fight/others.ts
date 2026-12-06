@@ -5,8 +5,9 @@ import { SKILL_SETS, rollableName } from '../../content/rollables';
 import { diceText } from '../../core/chargen/tables';
 import {
   ADJACENT, type Choice, type Fighter, castWhy, castable, PICKUP_REACH, PLEA_SKILLS, RUN, WALK, between, canAct, canHold, demandDifficulty, holding, meleeOf, needsLoading, pleaDifficulty,
-  rangedOf, roleOf,
+  poolWhy, rangedOf, roleOf,
 } from '../../core/combat';
+import { tendNeed } from '../../core/damage';
 import type { Style } from '../../core/fightmind';
 import { t } from '../../i18n';
 import { type FightCtx, type Go, foeOf, meOf, within } from './ctx';
@@ -184,6 +185,8 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
     if (fight.winner === 0 && !foe.injuries.dead && (foe.injuries.out || foe.injuries.dying)) {
       out.push({ key: 'finish', label: t('fight.finish', 'Finish them'), go: () => ctx.play({ mercy: foeId, ...(between(fight, ctx.s.actor, foeId) > ADJACENT ? { move: { x: foe.x, z: foe.z } } : {}) }) });
     }
+    // (Over, anyone down may be tended: your own, or the beaten foe, out of mercy.)
+    if (canAct(me)) out.push(...tends(ctx, true));
     out.push({ key: 'ok', label: t('fight.ok', 'OK'), go: done.end });
     return out;
   }
@@ -194,6 +197,7 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
   else if (you && fight.offer && ctx.s.battle) out.push({ key: 'accept', label: t('fight.acceptwho', 'Let {who} yield', { who: ctx.Name(fight.offer) }), go: done.accept });
   const role = roleOf(fight, ctx.s.actor);
   out.push(...spells(ctx, role === 'defender'));
+  if (!meleeOf(fight, ctx.s.actor)) out.push(...tends(ctx, false));
   // (Talking a foe down, or begging off, is yours to do: an ally you steer fights.)
   if (you) {
     out.push(demand(ctx, role === 'defender'));
@@ -207,6 +211,32 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
     if (you && between(fight, ctx.s.actor, foeId) > 12) out.push({ key: 'flee', label: t('fight.flee', 'Get away'), small: t('fight.fleeD', 'end the fight'), go: done.end });
   }
   return out;
+}
+
+/**
+ * Tend someone down (the rules' end-phase aid): a friend bleeding, dying or knocked out, within a walk (with `anyone`,
+ * after the fight, a beaten foe too). Healing against their bleed, or with none, against their fatigue to wake them;
+ * on easy what it must beat. The nearest three.
+ */
+function tends(ctx: FightCtx, anyone: boolean): Move[] {
+  const fight = ctx.s.fight!, me = meOf(ctx);
+  const why = poolWhy(me, 'Läkekonst', [], { kind: 'other' });
+  const reach = WALK + ADJACENT;
+  return fight.fighters
+    .filter((f) => f.id !== me.id && !f.gone && !canAct(f) && (anyone || f.side === me.side) && !!tendNeed(f.injuries) && between(fight, me.id, f.id) <= reach)
+    .sort((a, b) => between(fight, me.id, a.id) - between(fight, me.id, b.id)).slice(0, 3)
+    .map((f) => {
+      const need = tendNeed(f.injuries)!;
+      const d = between(fight, me.id, f.id);
+      const k = d > ADJACENT ? (d - ADJACENT * 0.6) / d : 0;
+      const move = k ? { move: { x: me.x + (f.x - me.x) * k, z: me.z + (f.z - me.z) * k } } : {};
+      const what = need.what === 'wake' ? t('fight.tend.wake', 'wake them') : f.injuries.dying ? t('fight.tend.save', 'save them (one try)') : t('fight.tend.bleed', 'stop the bleeding');
+      return {
+        key: `tend:${f.id}`, label: t('fight.tendN', 'Tend {who}', { who: ctx.Name(f.id) }),
+        small: `${what}: ${rollableName('Läkekonst')} ${diceText(why.dice)}${ctx.level().foeExact ? t('fight.pleavs', ' against {d}', { d: need.against }) : ''}`,
+        go: () => ctx.play({ tend: f.id, ...move }),
+      };
+    });
 }
 
 /**

@@ -1,11 +1,13 @@
 import { ADJACENT, WALK, type Fighter, type FightRules, canAct, castWhy, castable, foesOf, meleeFoes } from '../../../core/combat';
 import { type SpellBase, caughtBy, helps } from '../../../core/magic';
+import { tendNeed } from '../../../core/damage';
 import { type FightDoing, orderedFoe } from '../../../core/fightmind';
 
 /**
  * Casting in a fight (plan B9): { "do": "cast" } (main). Does nothing for someone who knows no spell that can be cast
  * in a fight, so the line can stand at the top of any style. They cast at a foe in their melee if they are in one,
- * else at the nearest foe in reach and in sight; never where the flow is dead.
+ * else at the nearest foe in reach and in sight; never where the flow is dead. `mend` casts for friends; `tend` is its
+ * twin without magic: Healing on a friend down (the rules' end-phase aid).
  */
 /** How far a mender goes to someone who needs them, metres. */
 const MEND_REACH = 30;
@@ -68,6 +70,24 @@ const doings: FightDoing[] = [
         return { move: { ...to, run: true } };
       }
       return null;
+    },
+  },
+  {
+    id: 'tend',
+    about: 'Tend a friend down and bleeding, dying, or (with "wake": true) knocked out: Healing at the end of the round, beside them (they walk over, or run when far; not out of a melee). Only for someone with Healing. The dying first.',
+    keys: ['wake'],
+    fills: 'main',
+    choose: (line, { fight, me }) => {
+      if ((me.pools['Läkekonst']?.n ?? 0) <= 0 || meleeFoes(fight, me).length) return null;
+      const down = fight.fighters.filter((f) => f.side === me.side && f.id !== me.id && !f.gone && !canAct(f) && !!tendNeed(f.injuries) && (line.wake === true || f.injuries.dying || !!f.injuries.bleed) && far(me, f) <= MEND_REACH)
+        .sort((a, b) => Number(b.injuries.dying) - Number(a.injuries.dying) || far(me, a) - far(me, b));
+      const t = down[0];
+      if (!t) return null;
+      const d = far(me, t);
+      if (d <= ADJACENT) return { tend: t.id, move: { x: me.x, z: me.z } };
+      const k = (d - ADJACENT * 0.6) / d;
+      const to = { x: me.x + (t.x - me.x) * k, z: me.z + (t.z - me.z) * k };
+      return d - ADJACENT <= WALK ? { tend: t.id, move: to } : { move: { ...to, run: true } };
     },
   },
 ];

@@ -11,6 +11,7 @@ const style: FightStyle = {
     { when: { alone: true }, do: 'offerYield' },
     { when: { beaten: 1 }, do: 'offerYield' },
     { do: 'mend', urgent: true },
+    { do: 'tend', wake: true },
     { do: 'mend' },
     { do: 'cast' },
     { do: 'keepAway', within: 4 },

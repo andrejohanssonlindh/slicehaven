@@ -15,7 +15,7 @@ import type { SpikeWorld } from '../../engine3d/world';
 import type { BattleSide } from '../../engine3d/world/battles';
 import { t } from '../../i18n';
 import { groundNear, personFighter } from '../fight/fighters';
-import { hitWord, spellNotes } from '../fight/words';
+import { TENDED, hitWord, spellNotes } from '../fight/words';
 import { ASPECTS } from '../../core/filaments';
 
 /**
@@ -346,6 +346,13 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
         case 'shot': await volley(l); await wait(0.3); break;
         case 'cast': await spell(l); await wait(0.3); break;
         case 'drop': if (applied.has(l)) break; w.gear.dropAt(l.who, l.item, l.at.x, l.at.z); log(t('battle.drops', '{who} drops the {thing}.', { who: Name(l.who), thing: thing(l.item) })); break;
+        case 'tend': {
+          const f = fight!.fighters.find((x) => x.id === l.target);
+          if (f) w.fights.setInjuries(l.target, f.injuries);
+          if (l.did === 'woke') w.figures.motions.delete(l.target);
+          log(t('battle.tend', '{who} tends {target}: {what}.', { who: Name(l.who), target: Name(l.target), what: t(`fight.tended.${l.did}`, TENDED[l.did]) }), l.did === 'failed' ? undefined : 'good');
+          break;
+        }
         case 'mercy': w.figures.play(l.who, 'finish'); log(t('battle.mercy', '{who} kills {target} where they lie.', { who: Name(l.who), target: Name(l.target) }), 'down'); break;
         case 'end':
           if (l.end.notes.includes('knocked out')) log(t('battle.out', '{who} is knocked out.', { who: Name(l.who) }), 'down');

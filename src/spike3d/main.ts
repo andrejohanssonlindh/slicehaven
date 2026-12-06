@@ -695,6 +695,8 @@ function loop(now: number): void {
   }
   sheet.tick();
   talk.tick();
+  // (Left dying after a fight, untended: the end comes in the world too.)
+  if (!fight.on && world.hurt.hero?.dead) fight.check();
   // The stairs buttons show what can be climbed from where the hero is.
   const hint = world.stairsHint;
   stairsEl.hidden = !hint.up && !hint.down;

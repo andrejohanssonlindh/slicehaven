@@ -1,4 +1,4 @@
-/* Browser test: talking in 3D (B3d): tap a villager, they stop and turn; the panel shows a portrait (three styles), the log and the choices; a try is rolled and remembered. */
+/* Browser test: talking in 3D (B3d): tap a villager, they stop and turn; the panel shows a portrait (three styles), the log and the choices; a try is rolled and remembered; a dying villager tended. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Page } from 'playwright';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
@@ -97,4 +97,25 @@ describe('spike3d talking', () => {
     expect(log!.height).toBeGreaterThan(60);
     expect(errors).toEqual([]);
   });
+
+  it('a villager lying senseless and dying: tapping them offers Tend, and tending saves them (one who knows Healing)', async () => {
+    const { page, errors } = await openPage(env, '/spike3d/?nogov&map=hamlet', { storage: quick() });
+    await ready(page);
+    const id = (await page.evaluate(`(() => {
+      const sp = window.spike, w = sp.world, c = w.cast[0], a = c.mind.actor;
+      sp.hero.dice['Läkekonst'] = { n: 14, mod: 0 };
+      const i = { fatigue: 6, fatigueFrom: { hits: 6 }, rested: 0, baseFatigue: 0, shockDue: false, short: [], blinded: false, pain: 0, wounds: {}, bleed: { rate: 2, diff: 8 }, infection: null, ignited: null, internal: 0, broken: [], lost: [], armourOff: [], eyes: 0, features: 0, teeth: 0, genitals: false, attr: {}, hands: 0, out: true, dying: true, dyingLeft: 600, dead: false };
+      w.fights.setInjuries(c.who.id, i);
+      w.placeHeroAt(a.x + 1.2, a.z, a.level ?? 0);
+      sp.talk.open(c.who.id);
+      return c.who.id;
+    })()`)) as string;
+    const tend = `#fight button[data-move="tend:${id}"]`;
+    await page.waitForSelector(tend, { timeout: 30_000 });
+    await page.click(tend);
+    if (await page.$(`${tend}.armed`)) await page.click(tend);
+    await page.waitForFunction((who) => (window as unknown as { spike: { world: { fights: { injuriesOf(id: string): { dying: boolean } | null } } } }).spike.world.fights.injuriesOf(who as string)?.dying === false, id, { timeout: 30_000 });
+    expect(await page.$$eval('#fight .log p', (ps) => ps.some((p) => /You tend .*they will live/.test(p.textContent ?? '')))).toBe(true);
+    expect(errors).toEqual([]);
+  }, 120_000);
 });

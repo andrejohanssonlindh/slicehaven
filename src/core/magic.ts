@@ -140,7 +140,7 @@ export function applySpell(before: Injuries, does: readonly SpellEffect[], adv: 
   for (const e of does) {
     switch (e.k) {
       case 'stanch':
-        if (i.bleed) { i = { ...i, bleed: null, dying: false }; notes.push({ k: 'stanched' }); }
+        if (i.bleed) { i = { ...i, bleed: null, dying: false }; delete i.dyingLeft; delete i.tendTried; notes.push({ k: 'stanched' }); }
         break;
       case 'cure': {
         if (!i.infection) break;

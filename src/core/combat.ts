@@ -2,7 +2,7 @@ import type { Dice } from './chargen/tables';
 import { modify } from './checks';
 import {
   type BodyPart, type DamageType, type FatigueWhy, type HitResult, type Injuries, type PenaltyWhy, type PhaseEnd, type RollUse, type WoundTableDef,
-  addFatigue, applyEffects, asleep, endOfPhase, lastingArmour, lastingBonus, tickLasting, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
+  type Tended, addFatigue, applyEffects, asleep, endOfPhase, tendWounds, lastingArmour, lastingBonus, tickLasting, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
 } from './damage';
 import { type Roll, advantages, rollDie, rollOpen, rollTable, rollTest } from './dice';
 import { type Band, type CoverWhy, type LineOf, type ShotNeed, BAND_DIFFICULTY, COVER, WIND_DIFFICULTY, bandOf, rangedType, reachOf, withinReach } from './ranged';
@@ -348,6 +348,11 @@ export interface Choice {
    * be cast in a fight (`SpellBase.fight`), at someone in its reach and in sight.
    */
   cast?: { spell: string; target: string };
+  /**
+   * Tend someone's wounds (the rules' end-phase aid), as the main action, at the end of the round: within reach of them
+   * after the moves, Healing against their bleed (a dying person saved), or with no bleed, waking someone knocked out.
+   */
+  tend?: string;
 }
 
 /** The rules a fight is played by that come from content: the wound tables, the ground's difficulty to run on. */
@@ -434,6 +439,8 @@ export type LogLine =
   | { k: 'rise'; who: string }
   | { k: 'end'; who: string; end: PhaseEnd }
   | { k: 'mercy'; who: string; target: string }
+  /** Tending someone's wounds (end of the round): the Healing roll against what it was against, and what it did. */
+  | { k: 'tend'; who: string; target: string; roll: Roll | null; rollWhy?: PoolWhy; did: Tended }
   | { k: 'plead'; who: string; roll: Roll; granted: boolean }
   | { k: 'demand'; who: string; target: string; roll: Roll; granted: boolean }
   | { k: 'over'; winner: number };
@@ -542,7 +549,7 @@ export interface PoolWhy {
   dice: Dice;
 }
 
-function poolWhy(f: Fighter, skill: string, mods: PoolWhy['mods'], use: RollUse, add: Dice | null = null): PoolWhy {
+export function poolWhy(f: Fighter, skill: string, mods: PoolWhy['mods'], use: RollUse, add: Dice | null = null): PoolWhy {
   const own = f.pools[skill];
   const untrained = !(own && (own.n > 0 || own.mod > 0));
   const base = pool(f, skill);
@@ -1335,7 +1342,7 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
   const next = new Map<Melee, { side: number; why?: 'counter' | 'held' | 'careful' | 'turn' }>();
   for (const m of [...fight.melees]) {
     if (fight.winner !== null && fight.spared) break;
-    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !shot.has(a.id) && !spent.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand && !choices[a.id]?.cast);
+    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !shot.has(a.id) && !spent.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand && !choices[a.id]?.cast && !choices[a.id]?.tend);
     const defenders = m.ids.map((id) => byId(fight, id)!).filter((d) => d && d.side !== m.attacker && canAct(d));
     if (!attackers.length || !defenders.length) continue;
     // Breaking off (not in the round it opened, not while down): step back out of the sub-fight.
@@ -1413,6 +1420,18 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
 
   // The mystic phase (plan B9): spells cast as the main action, after the blows.
   if (fight.winner === null) mysticPhase(fight, choices, new Set([...busy, ...shot, ...spent, ...fight.fighters.filter((f) => choices[f.id]?.plead || choices[f.id]?.demand).map((f) => f.id)]), rules, rng, log);
+
+  // Tending the hurt (the end phase's aid): those who chose it and are beside whom they tend.
+  for (const f of fight.fighters) {
+    const id = choices[f.id]?.tend;
+    if (!id || !canAct(f) || busy.has(f.id) || shot.has(f.id) || spent.has(f.id) || meleeOf(fight, f.id)) continue;
+    const v = byId(fight, id);
+    if (!v || v.gone || dist(f, v) > ADJACENT + 0.5) continue;
+    const why = poolWhy(f, 'Läkekonst', [], { kind: 'other' });
+    const r = tendWounds(v.injuries, why.dice, rng);
+    v.injuries = r.after;
+    log.push({ k: 'tend', who: f.id, target: v.id, roll: r.roll, rollWhy: why, did: r.did });
+  }
 
   // The end of the phase: fire and bleeding, the shock roll; short effects from before this phase wear off.
   for (const f of fight.fighters) {

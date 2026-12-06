@@ -1,3 +1,4 @@
+import { TENDED } from './fight/words';
 import { SPELLS } from '../content/magic';
 import { FACETS } from '../content/people';
 import { rollableName } from '../content/rollables';
@@ -34,6 +35,8 @@ export interface Talk {
   tick(): void;
   readonly open_: boolean;
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRenderer, hero: Hero, doer: Doer, notify: (text: string) => void, save: () => void, onLead: () => void = () => {}, onFight?: (id: string) => void, onExamine?: (id: string) => void): Talk {
   const el = document.getElementById('talk')!;
@@ -96,6 +99,18 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
         b.appendChild(s);
       }
       b.addEventListener('click', () => void choose(o.id, o.label));
+      choicesEl.appendChild(b);
+    }
+    // Their wounds tended, by one who knows Healing: a bleed stopped (the rules' aid).
+    if (!listing && w.acting.canTend(doer, p.id)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const label = document.createElement('span');
+      label.textContent = t('talk.tend', 'Tend their wounds');
+      const s = document.createElement('small');
+      s.textContent = rollableName('Läkekonst');
+      b.append(label, s);
+      b.addEventListener('click', () => void tend(label.textContent ?? ''));
       choicesEl.appendChild(b);
     }
     // A helping spell the hero knows that would do something for them now (B9): stanch, ease, ward.
@@ -182,6 +197,20 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
       for (const l of [...r.lines, ...(r.end?.lines ?? [])]) log(l.text, l.tone === 'good' ? 'good' : l.tone === 'bad' ? 'bad' : l.tone === 'info' ? 'info' : 'they');
       if (r.end) save();
     }
+    busy = false;
+    refresh();
+    drawPortrait();
+  }
+
+  /** Tend their wounds: the Healing roll shown, what it did. */
+  async function tend(label: string): Promise<void> {
+    if (!who || busy) return;
+    busy = true;
+    log(label, 'you');
+    const r = world().acting.tend(who, doer);
+    if (r.roll) await showRolls([{ ...r.roll, label: rollableName('Läkekonst') }]);
+    log(cap(t(`fight.tended.${r.did}`, TENDED[r.did])) + '.', r.did === 'failed' || r.did === 'nothing' ? 'bad' : 'good');
+    save();
     busy = false;
     refresh();
     drawPortrait();

@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Tending the hurt
+
+- **Someone bleeding out can be saved now.** Knocked out while bleeding, they are *dying*. Someone with **Healing** gets one try. Untended, they die after ten minutes.
+- **Tend** on your panel (*Other*): a friend down within a walk. After a fight, anyone down, a beaten foe too. It stops a bleed, or wakes someone knocked out.
+- **People with Healing tend their own,** the dying first. The field's healer also wakes the knocked out.
+- **Out of a fight:** tap someone lying senseless: *Finish them, tend them, or leave them be*. Someone bleeding but awake: *Tend their wounds* on the talk sheet.
+- If you are left dying after a fight and nobody tends you, you die.
+- **Try it:** on the field, *Join the Reeve's men*. When someone falls bleeding, the healer runs over.
+
 ## 2026-12-06 — Every aspect, areas, healing people (B9, fourth slice)
 
 - **Five more aspects:** darkness, heat, the sun, the stars, the void. That makes 14 aspects and 45 spells. [List](design/magic.md).

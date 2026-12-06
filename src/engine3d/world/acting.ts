@@ -12,13 +12,16 @@ import { hasLeave, shiftRegard } from '../../core/world3d/standing';
 
 /** How much better someone thinks of the hero for being helped by their magic. */
 const HELPED = 1;
+/** How long tending someone's wounds takes out of a fight, minutes. */
+const TEND_MINUTES = 5;
 import { HOLLOW_DEPTH, hollowAt, lakeDist } from '../../core/world3d/terrain';
 import { type WaterKind, isWater } from '../../core/world3d/water';
 import { onHero } from '../../core/world3d/carry';
 import { PUDDLE_FULL, WATER, WATER_REACH } from '../../content/effects/water';
 import { type Dissipation, applySpell, helps, spellsOf } from '../../core/magic';
 import { MYSTERIES, SPELLS } from '../../content/magic';
-import { addFatigue, applyEffects, unhurt } from '../../core/damage';
+import { type Tended, addFatigue, applyEffects, tendNeed, tendWounds, unhurt } from '../../core/damage';
+import type { Roll } from '../../core/dice';
 import type { Tagged } from './types';
 import type { SpikeWorld } from './index';
 
@@ -281,6 +284,30 @@ export class Acting {
     if (row.fatigue) addFatigue(i, row.fatigue, 'magic');
     w.fights.setInjuries(id, row.effects?.length ? applyEffects(i, row.effects, w.actRng).injuries : i);
     if (row.blaze) w.effects.blazeAt(this.spotOf(id) ?? at, row.blaze);
+  }
+
+  /** Can `doer` tend `who` now (they know Healing, and there is a bleed to stop, or someone senseless to wake)? */
+  canTend(doer: Doer, who: string): boolean {
+    const i = this.w.fights.injuriesOf(who);
+    return !!i && doer.dice('Läkekonst').n > 0 && !!tendNeed(i);
+  }
+
+  /**
+   * Tend someone's wounds out of a fight (the rules' aid, Healing): a few minutes kneeling by them; against the bleed (a
+   * dying person saved), or with none, waking someone senseless. Done for them by the hero, they think better of them.
+   */
+  tend(who: string, doer: Doer): { roll: Roll | null; did: Tended } {
+    const w = this.w, before = w.fights.injuriesOf(who) ?? unhurt();
+    const r = tendWounds(before, doer.dice('Läkekonst'), w.actRng);
+    if (r.did === 'nothing') return r;
+    w.fights.setInjuries(who, r.after);
+    if (r.did === 'woke') w.figures.motions.delete(who);
+    if (doer.id === 'hero') {
+      w.stopHero();
+      if (w.weather.hour !== null) w.weather.advance(TEND_MINUTES / 60);
+      if (r.did !== 'failed' && who !== 'hero') shiftRegard(w.standing, who, HELPED);
+    }
+    return r;
   }
 
   /** The spells `doer` knows that would help `who` now, cast on them out of a fight (B9: a friend's spell; the talk offers them). */

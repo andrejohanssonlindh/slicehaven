@@ -10,7 +10,7 @@ import { showRolls } from '../../ui/dice';
 import { effectText, partName, poolText, riskText } from '../condition';
 import { cards } from './columns';
 import { type FightCtx, cap } from './ctx';
-import { BANDS, COVERS, HOW, VERDICT, hitWord, rollText, spellNotes } from './words';
+import { BANDS, COVERS, HOW, TENDED, VERDICT, hitWord, rollText, spellNotes } from './words';
 import { ASPECTS } from '../../core/filaments';
 
 /**
@@ -549,6 +549,23 @@ export function makePlayback(ctx: FightCtx): Playback {
           if (quick()) await sleep(1300);
           log(of(l.who, ['fight.mercy.you', 'You give {target} the killing stroke.'], ['fight.mercy', '{who} gives {target} the killing stroke.'], { target: ctx.nameOf(l.target) }), l.who === 'hero' ? 'good' : 'bad');
           break;
+        case 'tend': {
+          // Tending someone down: kneel, the Healing roll, what it did.
+          await settle(w);
+          const mine = l.who === 'hero';
+          const what = t(`fight.tended.${l.did}`, TENDED[l.did]);
+          const verb = of(l.who, ['fight.tend.you', 'You tend {target}'], ['fight.tends', '{who} tends {target}'], { target: ctx.nameOf(l.target) });
+          if (l.roll && !quick()) await reveal([{ ...l.roll, label: t('fight.tendroll', '{who}: Healing', { who: ctx.Name(l.who) }) }], [mine], [`${cap(what)}.`]);
+          const rollText = !l.roll ? '' : `: ${mine || ctx.level().foeExact ? `${poolText(l.rollWhy!)} = ` : ''}${l.roll.total}`;
+          log(`${verb}${rollText}: ${what}.`, l.did === 'failed' || l.did === 'nothing' ? 'bad' : 'good');
+          const f = fight().fighters.find((x) => x.id === l.target);
+          if (f) {
+            w.fights.setInjuries(l.target, f.injuries);
+            if (l.did === 'woke') w.figures.motions.delete(l.target);
+          }
+          cards(ctx);
+          break;
+        }
         case 'over':
           log(l.winner === 0 ? t('fight.won', 'You have won.') : l.winner >= 1 ? t('fight.lost', 'You are beaten.') : t('fight.nobody', 'No one is left standing.'), l.winner === 0 ? 'good' : 'bad');
           break;

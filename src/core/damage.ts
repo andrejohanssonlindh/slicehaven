@@ -321,6 +321,10 @@ export interface Injuries {
   out: boolean;
   /** Knocked out and bleeding, failed the death roll: one healing try left this scene. */
   dying: boolean;
+  /** Dying: seconds left before death (the scene's end, `DYING_SECONDS`), unless someone tends them. */
+  dyingLeft?: number;
+  /** The one healing try a dying person gets has been made (and failed). */
+  tendTried?: true;
   dead: boolean;
   /** Conditions that last a while (B9: what spells leave on someone), each with its own mechanics and time left. */
   under?: Lasting[];
@@ -367,12 +371,57 @@ export function addLasting(before: Injuries, l: Lasting): Injuries {
 
 /** Time passes for lasting conditions: those run out are gone. */
 export function tickLasting(before: Injuries, seconds: number): Injuries {
-  if (!before.under?.length || seconds <= 0) return before;
-  const under = before.under.map((l) => ({ ...l, left: l.left - seconds })).filter((l) => l.left > 0);
+  // (The dying run out of time the same way: at the scene's end, untended, they die.)
+  const dying = before.dying && !before.dead;
+  if ((!before.under?.length && !dying) || seconds <= 0) return before;
   const i = { ...before };
-  if (under.length) i.under = under;
-  else delete i.under;
+  if (before.under?.length) {
+    const under = before.under.map((l) => ({ ...l, left: l.left - seconds })).filter((l) => l.left > 0);
+    if (under.length) i.under = under;
+    else delete i.under;
+  }
+  if (dying) {
+    i.dyingLeft = (before.dyingLeft ?? DYING_SECONDS) - seconds;
+    if (i.dyingLeft <= 0) Object.assign(i, { dead: true, dying: false });
+  }
   return i;
+}
+
+/** How long someone dying lasts untended: "the scene" (reading: ten minutes). */
+export const DYING_SECONDS = 600;
+
+/** What tending did: the bleeding stopped (and a dying person saved), someone woken, the try failed, or nothing to do. */
+export type Tended = 'stanched' | 'saved' | 'woke' | 'failed' | 'nothing';
+
+/** Can someone be tended now (bleeding, dying with their try left, or knocked out), and what would it be against? */
+export function tendNeed(i: Injuries): { against: number; what: 'bleed' | 'wake' } | null {
+  if (i.dead) return null;
+  if (i.dying && i.tendTried) return null;
+  if (i.bleed) return { against: i.bleed.diff, what: 'bleed' };
+  if (i.out && !i.dying) return { against: totalFatigue(i), what: 'wake' };
+  return null;
+}
+
+/**
+ * Tend someone's wounds (the rules' end-phase aid, Healing): against the bleed's difficulty, it stops (a dying person
+ * is saved, still senseless); with no bleed, someone knocked out wakes, against their fatigue (they keep it). A dying
+ * person gets one try. `dice` is the tender's Healing.
+ */
+export function tendWounds(before: Injuries, dice: Dice, rng: Rng): { after: Injuries; roll: Roll | null; did: Tended } {
+  const need = tendNeed(before);
+  if (!need) return { after: before, roll: null, did: 'nothing' };
+  const roll = rollTest(dice, need.against, rng, 'Healing');
+  const i: Injuries = { ...before };
+  if (!roll.success) {
+    if (i.dying) i.tendTried = true;
+    return { after: i, roll, did: 'failed' };
+  }
+  if (need.what === 'wake') return { after: { ...i, out: false, short: [] }, roll, did: 'woke' };
+  const saved = i.dying;
+  Object.assign(i, { bleed: null, dying: false });
+  delete i.dyingLeft;
+  delete i.tendTried;
+  return { after: i, roll, did: saved ? 'saved' : 'stanched' };
 }
 
 /** Harm wakes them: sleep laid on them is broken. */
@@ -710,7 +759,7 @@ export function endOfPhase(before: Injuries, vitality: Dice, rng: Rng): PhaseEnd
     const r = rollTest(withPenalty(vitality, i, { kind: 'death' }, 'bleeding'), i.bleed.diff, rng, 'Death roll');
     rolls.push(r);
     if (r.success) { i.bleed = null; notes.push('bleeding stopped'); }
-    else { i.dying = true; notes.push('bled out'); }
+    else { i.dying = true; i.dyingLeft = DYING_SECONDS; notes.push('bled out'); }
   }
   if (i.out && i.ignited) {
     const r = rollTest(withPenalty(vitality, i, { kind: 'death' }), i.ignited.diff, rng, 'Death roll');

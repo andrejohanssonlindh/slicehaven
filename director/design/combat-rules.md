@@ -196,3 +196,12 @@ First: fire (heat → fatigue, shock) and bleeding (rate → fatigue, shock; ble
 
 ## 11. Mounted, mystic (pp. 92, 94)
 Parked with riding (C4) and magic (B9). In short: rider and mount act as one fighter but count as two for sub-fights and outnumbering; a charge (moved and opened the same round) +1D6 damage; the mount attacks or defends at the lower of its value and the rider's `Rida`. Mystics act in their phase, need their voice and both hands (a held item other than a focus −1D6), and can be disturbed.
+
+## As built: tending the hurt (2026-12-06)
+- **Tend** (`Choice.tend`): the main action, at the end of the round, beside the one tended after the moves. **Healing** against their bleed's difficulty stops it. A dying person is saved but stays senseless. With no bleed, someone knocked out wakes, against their total fatigue, and keeps it. Not from inside a melee.
+- **The dying** get one try. Untended, they die at the scene's end. Our reading: **10 minutes** (`DYING_SECONDS`), counted by rounds in a fight and by world time after it. A stanching spell saves them too.
+- **Who tends:**
+  - you, from *Other* (a friend down within a walk; after a fight, anyone down, a beaten foe too);
+  - the map's people who know Healing (the minds' `tend`, the dying first; the healer also wakes the senseless);
+  - out of a fight, *Tend their wounds* on the talk sheet (5 minutes; they think better of you).
+- Code: `tendWounds`, `tendNeed` in `core/damage.ts`; the round in `core/combat.ts`; the choice `tend` in `content/combat/does/magic.ts`.

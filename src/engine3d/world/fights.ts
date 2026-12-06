@@ -201,6 +201,8 @@ export class Fights {
         w.hurt[id] = i;
         // (Slept off what a spell laid on them: up again.)
         if (asleep(before) && !asleep(i) && !i.out && !i.dead && !grounded(i)) w.figures.motions.delete(id);
+        // (Dying and left untended: dead at the scene's end.)
+        if (!before.dead && i.dead) this.setInjuries(id, i);
       }
       if (i.dead || (i.fatigue <= 0 && !i.out)) continue;
       const per = this.restMinutes / (id === 'hero' && w.seated ? REST_SPEED : 1);

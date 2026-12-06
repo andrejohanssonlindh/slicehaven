@@ -99,3 +99,6 @@ export function spellNotes(notes: readonly SpellNote[] | undefined, exact: boole
 }
 
 const AFTER: Record<string, string> = { dazed: 'dazed', fall: 'knocked down', back: 'knocked back', drop: 'drops what they hold', blinded: 'blinded', pain: 'in pain' };
+
+/** What tending someone did, as words. */
+export const TENDED: Record<string, string> = { stanched: 'the bleeding stops', saved: 'the bleeding stops: they will live', woke: 'they come to', failed: 'it does no good', nothing: 'there is nothing to tend' };

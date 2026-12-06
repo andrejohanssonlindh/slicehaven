@@ -559,7 +559,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     // Lying senseless (after a fight, or found so): nothing to fight; the killing stroke, or OK to leave them be.
     if (senseless) {
       s.fight.winner = 0;
-      ctx.log(t('fight.foundout', '{name} lies senseless. Finish them, or leave them be (OK).', { name: p.name }), 'info');
+      ctx.log(t('fight.foundout', '{name} lies senseless. Finish them, tend them, or leave them be (OK).', { name: p.name }), 'info');
       refresh();
       return;
     }

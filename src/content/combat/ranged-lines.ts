@@ -8,6 +8,7 @@ import type { FightLine } from '../../core/fightmind';
 export const RANGED_LINES: FightLine[] = [
   // (A spell that can be cast in a fight comes first for one who knows it, plan B9; nobody else is touched by it.)
   { do: 'mend', urgent: true },
+  { do: 'tend' },
   { do: 'cast' },
   { do: 'mend' },
   { do: 'drawSidearm', within: 3 },
