@@ -157,3 +157,52 @@ export function club(len: number, end: number): FurnitureModel {
     },
   };
 }
+
+/**
+ * A bow (plan B8d): a stave `len` long bent toward +z (`bend` deep at the middle), and its string straight along x.
+ * Held at the middle of the stave.
+ */
+export function bow(len: number, bend: number, dark = false): FurnitureModel {
+  const x0 = -len / 2;
+  return {
+    w: len,
+    d: bend + 0.04,
+    grip: 0,
+    draw() {
+      const m = new ModelBuilder();
+      const wood = m.mesh('plank', dark ? 0x5a3a20 : undefined), string = m.mesh('cloth', 0xd8d0b8), wrap = m.mesh('cloth', LEATHER);
+      const pieces = 7;
+      for (let k = 0; k < pieces; k++) {
+        const a = x0 + (k / pieces) * len, b = x0 + ((k + 1) / pieces) * len, mid = (a + b) / 2;
+        const z = bend * (1 - (mid / (len / 2)) ** 2);
+        const thick = 0.012 + 0.01 * (1 - Math.abs(mid / (len / 2)));
+        addBox(wood, [a, 0, z - thick], [b, 0.026, z + thick]);
+      }
+      addBox(wrap, [-0.05, 0, bend - 0.026], [0.05, 0.03, bend + 0.026]);
+      addBox(string, [x0 + 0.02, 0.01, -0.003], [len / 2 - 0.02, 0.016, 0.003]);
+      return m.done();
+    },
+  };
+}
+
+/** A crossbow (plan B8d): a stock `len` long along x, the bow (`span` wide) across its front end, a string drawn back. */
+export function crossbow(len: number, span: number): FurnitureModel {
+  const x0 = -len / 2;
+  return {
+    w: len,
+    d: span,
+    // The right at the trigger, the left under the stock ahead of it.
+    grip: x0 + len * 0.25,
+    grip2: x0 + len * 0.55,
+    draw() {
+      const m = new ModelBuilder();
+      const wood = m.mesh('plank', 0x6a4a2a), iron = m.mesh('iron', STEEL), string = m.mesh('cloth', 0xd8d0b8);
+      addBox(wood, [x0, 0, -0.025], [len / 2, 0.05, 0.025]);
+      addBox(iron, [len / 2 - 0.09, 0.02, -span / 2], [len / 2 - 0.06, 0.04, span / 2]);
+      for (const z of [-1, 1]) addBox(string, [len / 2 - 0.3, 0.035, z > 0 ? 0 : -span / 2 + 0.02], [len / 2 - 0.29, 0.04, z > 0 ? span / 2 - 0.02 : 0]);
+      // The nut that holds the string, on top of the stock.
+      addBox(iron, [x0 + len * 0.62, 0.05, -0.012], [x0 + len * 0.66, 0.07, 0.012]);
+      return m.done();
+    },
+  };
+}

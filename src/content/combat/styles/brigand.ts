@@ -1,4 +1,5 @@
 import type { FightStyle } from '../../../core/fightmind';
+import { RANGED_LINES } from '../ranged-lines';
 
 /**
  * A brigand (B8c): brave in numbers, quick to break when the numbers turn. Goes for a foe nobody else is on (or helps a
@@ -12,6 +13,7 @@ const style: FightStyle = {
     { when: { alone: true }, do: 'offerYield' },
     { when: { fewer: true, beaten: 0.75 }, do: 'offerYield' },
     { when: { beaten: 1.5 }, do: 'offerYield' },
+    ...RANGED_LINES,
     { do: 'pickUp' },
     { do: 'closeIn', pick: 'help', run: true },
     { when: { attacking: true, outnumbering: true }, do: 'strike', weights: { standard: 2, powerful: 3 } },

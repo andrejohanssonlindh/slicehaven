@@ -1,5 +1,5 @@
 import {
-  type AttackTactic, type Choice, type DefenceTactic, type Fight, type Fighter, attackTactics, beaten, canAct, meleeFoes, nearestFoe, roleOf,
+  type AttackTactic, type Choice, type DefenceTactic, type Fight, type FightRules, type Fighter, attackTactics, beaten, canAct, meleeFoes, nearestFoe, roleOf,
 } from './combat';
 import type { Rng } from './rng';
 
@@ -37,6 +37,8 @@ export interface FightView {
   /** What the foe declared this round, when this fighter has the upper hand (`Fight.upper`). */
   known?: Choice;
   rng: Rng;
+  /** What the world says about shots (B8d): what stands between two people, the wind. Left out: open ground. */
+  rules?: Pick<FightRules, 'lineOf' | 'wind'>;
 }
 
 export interface FightCondition {
@@ -111,18 +113,18 @@ function holds(line: FightLine, lib: FightLibrary, view: FightView): boolean {
   return true;
 }
 
-function viewOf(fight: Fight, id: string, rng: Rng, known?: Choice): FightView | null {
+function viewOf(fight: Fight, id: string, rng: Rng, known?: Choice, rules?: FightView['rules']): FightView | null {
   const me = fight.fighters.find((x) => x.id === id);
   if (!me || !canAct(me)) return null;
-  return { fight, me, foe: meleeFoes(fight, me)[0] ?? nearestFoe(fight, me), role: roleOf(fight, id), known, rng };
+  return { fight, me, foe: meleeFoes(fight, me)[0] ?? nearestFoe(fight, me), role: roleOf(fight, id), known, rng, ...(rules ? { rules } : {}) };
 }
 
 /**
  * What a fighter the page doesn't steer does this round, by their style's lines. `known`: what the foe declared,
  * when this fighter has the upper hand.
  */
-export function chooseFor(fight: Fight, id: string, style: Style, lib: FightLibrary, rng: Rng, known?: Choice): Choice {
-  const view = viewOf(fight, id, rng, known);
+export function chooseFor(fight: Fight, id: string, style: Style, lib: FightLibrary, rng: Rng, known?: Choice, rules?: FightView['rules']): Choice {
+  const view = viewOf(fight, id, rng, known, rules);
   if (!view) return {};
   const phase = fight.winner === null ? 'fight' : 'won';
   const taken = new Set<Slot>(['offer']);

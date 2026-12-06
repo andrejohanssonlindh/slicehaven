@@ -13,7 +13,7 @@ import type { SpikeWorld } from '../../engine3d/world';
  */
 
 /** The pools a fight reads from a sheet: every combat skill, dodging, the shield, and the attributes it rolls. */
-const FIGHT_IDS = ['Svärd', 'Yxa', 'Dolk', 'Spjut', 'Stav', 'Kedjevapen', 'Klubba', 'Slagsmål', 'Sköld', 'Undvika', 'attr:Reaktion', 'attr:Livskraft', 'attr:Förflyttning', 'attr:Kroppsbyggnad'];
+const FIGHT_IDS = ['Svärd', 'Yxa', 'Dolk', 'Spjut', 'Stav', 'Kedjevapen', 'Klubba', 'Slagsmål', 'Båge', 'Armborst', 'Kastvapen', 'Blåsrör', 'Sköld', 'Undvika', 'attr:Reaktion', 'attr:Livskraft', 'attr:Förflyttning', 'attr:Kroppsbyggnad'];
 /** An improvised weapon: anything held that is no weapon (a stool swung). */
 const IMPROVISED = 'Tillhygge';
 /** How far round the fight weapons lying about count as within reach of it, metres. */
@@ -67,11 +67,16 @@ export function personFighter(w: SpikeWorld, id: string, sheet: RolledSheet | nu
   // Their own shield, if their sheet has one and their weapon leaves a hand for it.
   const shieldKind = sheet?.gear.shield ? kindOfShield(sheet.gear.shield) : null;
   const sh = w.gear.shieldOf(id) ?? (shieldKind && !(held && THINGS.has(held.kind) && THINGS.get(held.kind).hands === 2) ? (w.gear.drawShield(id, shieldKind), w.gear.shieldOf(id)) : null);
+  // Their sidearm at the belt (B8d: an archer's blade for when the foe comes close), a thing once drawn.
+  const sideRow = sheet?.gear.sidearm ? rowOf(sheet.gear.sidearm) : undefined;
+  const sideKind = sideRow ? kindOfRow(sideRow.sv) : null;
+  const sideId = sideKind ? w.gear.sidearmFor(id, sideKind) : null;
   return {
     id, side: 1, x: at.x, z: at.z, pools: Object.fromEntries(FIGHT_IDS.map((s) => [s, dice(s)])),
     physique: phys, baseDamage: baseDamage(units(phys)), baseArmour: baseArmour(units(phys)),
     armour: armour ? { cut: armour.h, crush: armour.k, thrust: armour.s } : { cut: 0, crush: 0, thrust: 0 }, loadDice: loadDiceOf(armour?.load ?? 0),
     weapon: held && row ? { id: held.id, weapon: row } : null, shield: sh ? itemOf(sh.id, sh.kind) : null, injuries: w.fights.injuriesOf(id) ?? unhurt(), drew: false,
+    ...(sideId && sideRow ? { belt: [{ id: sideId, weapon: sideRow }] } : {}),
   };
 }
 

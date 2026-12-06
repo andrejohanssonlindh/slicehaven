@@ -5,6 +5,7 @@ import {
   type Choice, type Fight, type FightRules, type LogLine, ROUND_SECONDS, acceptYield, canAct, meleeFoes, nearestFoe, refuseYield, resolveRound, startFight,
 } from '../../core/combat';
 import { chooseFor, type Style, wantsToYield } from '../../core/fightmind';
+import { windStrength } from '../../core/ranged';
 import { Rng } from '../../core/rng';
 import { thingName } from '../../core/world3d/actions';
 import type { MotionAct } from '../../core/world3d/motion';
@@ -38,6 +39,7 @@ export interface BattleUI {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 type Attack = Extract<LogLine, { k: 'attack' }>;
+type Shot = Extract<LogLine, { k: 'shot' }>;
 
 export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI {
   const root = document.createElement('div');
@@ -72,7 +74,8 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
   const styles = new Map<string, Style>();
   const names = new Map<string, string>();
   const rng = Rng.fromSeed(`battle:${Date.now()}`);
-  const rules: FightRules = { tables: WOUND_TABLES, ground: GROUND };
+  // What stands between two people for a shot comes from the world (B8d): trunks and houses stop it, low walls cover.
+  const rules: FightRules = { tables: WOUND_TABLES, ground: GROUND, lineOf: (a, b) => world().sight.shotLine(a, b) };
   const Name = (id: string) => { const n = names.get(id) ?? id; return n.charAt(0).toUpperCase() + n.slice(1); };
   const thing = (id: string) => {
     const k = world().gear.thingKind(id);
@@ -186,15 +189,59 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     log(t('battle.hits', '{who} hits {target}: {word}.', { who: Name(l.who), target: Name(l.target), word }) + fate, after.dead ? 'down' : 'hit');
   }
 
+  /** A shot played out: the shooter looses, the arrow (or the thrown weapon) flies, the target dodges or is hit. */
+  async function volley(l: Shot): Promise<void> {
+    const w = world();
+    const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
+    if (!from || !to) return;
+    w.figures.play(l.who, 'thrust');
+    await sleep(250 / speed);
+    const kind = l.thrown ? 'thrown' : weaponSkill(l.who) === 'Armborst' ? 'bolt' : 'arrow';
+    if (l.thrown) w.gear.dropAt(l.who, l.item, from.x, from.z);
+    const flight = w.missiles.fly(from, l.hit ? to : l.lands, kind, speed, !l.hit && !l.thrown);
+    // A miss the defence made (it beat the difficulty) is a dodge or a block; else the arrow simply went wide.
+    const saved = !l.hit && l.how !== 'none' && (l.defend?.total ?? 0) > l.need.total;
+    if (saved) setTimeout(() => w.figures.play(l.target, l.how as MotionAct), 120 / speed);
+    await flight;
+    if (l.thrown) w.gear.dropAt(l.who, l.item, l.lands.x, l.lands.z);
+    if (!l.hit) {
+      const how = !saved ? t('battle.shot.wide', 'wide') : t(`battle.miss.${l.how}`, { parry: 'parried', block: 'blocked', dodge: 'dodged', none: 'missed' }[l.how]);
+      float(l.target, how, 'miss');
+      log(t('battle.shotmiss', '{who} shoots at {target}: {how}.', { who: Name(l.who), target: Name(l.target), how }));
+      return;
+    }
+    const r = l.result;
+    if (!r) return;
+    w.fights.setInjuries(l.target, r.after);
+    if (!r.after.out && !r.after.dead && !r.after.short.includes('fall') && r.net > 0) w.figures.play(l.target, r.serious || r.fatigue >= 3 ? 'stagger' : 'flinch');
+    const word = hitWord(r, l.type ?? 'thrust');
+    float(l.target, word, 'hit');
+    const fate = r.after.dead ? t('battle.killed', ' {who} falls dead.', { who: Name(l.target) }) : '';
+    log(t('battle.shothit', '{who} shoots {target}: {word}.', { who: Name(l.who), target: Name(l.target), word }) + fate, r.after.dead ? 'down' : 'hit');
+  }
+
+  /** The combat skill of what someone holds now (a crossbow's bolt looks shorter than an arrow). */
+  function weaponSkill(id: string): string {
+    const f = fight?.fighters.find((x) => x.id === id);
+    return f?.weapon?.weapon?.skill ?? '';
+  }
+
   /** Show a round in the world: everyone walks at once, then the blows sub-fight by sub-fight, then who went down. */
   async function show(lines: LogLine[]): Promise<void> {
     const w = world();
     const start = performance.now();
+    const applied = new Set<LogLine>();
     for (const l of lines) {
       if (l.k === 'move') w.fights.moveFighter(l.who, l.to.x, l.to.z);
       else if (l.k === 'retreat') { w.fights.moveFighter(l.who, l.to.x, l.to.z); log(t('battle.retreats', '{who} breaks off.', { who: Name(l.who) })); }
       else if (l.k === 'pickUp') { w.gear.takeUp(l.who, l.item); log(t('battle.picksup', '{who} picks up the {thing}.', { who: Name(l.who), thing: thing(l.item) })); }
-      else if (l.k === 'draw') log(t('battle.draws', '{who} draws a {thing}.', { who: Name(l.who), thing: thing(l.item) }));
+      else if (l.k === 'draw') {
+        // A bow let fall to draw a blade (B8d): the drop comes just before.
+        const i = lines.indexOf(l), before = lines[i - 1];
+        if (before?.k === 'drop' && before.who === l.who) { w.gear.dropAt(before.who, before.item, before.at.x, before.at.z); applied.add(before); }
+        w.gear.drawCarried(l.who, l.item);
+        log(t('battle.draws', '{who} draws a {thing}.', { who: Name(l.who), thing: thing(l.item) }));
+      } else if (l.k === 'load' && !l.ok) log(t('battle.fumbles', '{who} fumbles the reload.', { who: Name(l.who) }));
     }
     // Walking takes most of a round when far; blows fall once the walkers are near where they were going.
     const ids = fight!.fighters.map((f) => f.id);
@@ -205,7 +252,8 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
         case 'join': log(t('battle.join', '{who} joins in against {foe}.', { who: Name(l.who), foe: Name(l.foe) })); break;
         case 'split': log(t('battle.split', '{who} draws {foe} off.', { who: Name(l.who), foe: Name(l.foe) })); break;
         case 'attack': await exchange(l); await wait(0.45); break;
-        case 'drop': w.gear.dropAt(l.who, l.item, l.at.x, l.at.z); log(t('battle.drops', '{who} drops the {thing}.', { who: Name(l.who), thing: thing(l.item) })); break;
+        case 'shot': await volley(l); await wait(0.3); break;
+        case 'drop': if (applied.has(l)) break; w.gear.dropAt(l.who, l.item, l.at.x, l.at.z); log(t('battle.drops', '{who} drops the {thing}.', { who: Name(l.who), thing: thing(l.item) })); break;
         case 'mercy': w.figures.play(l.who, 'finish'); log(t('battle.mercy', '{who} kills {target} where they lie.', { who: Name(l.who), target: Name(l.target) }), 'down'); break;
         case 'end':
           if (l.end.notes.includes('knocked out')) log(t('battle.out', '{who} is knocked out.', { who: Name(l.who) }), 'down');
@@ -231,10 +279,11 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
       }
       answerYields();
       if (fight.winner !== null) break;
+      rules.wind = windStrength(w.weather.windForce);
       const choices: Record<string, Choice> = {};
       for (const f of fight.fighters) {
         const style = styles.get(f.id);
-        if (style && canAct(f)) choices[f.id] = chooseFor(fight, f.id, style, FIGHT_MINDS, rng);
+        if (style && canAct(f)) choices[f.id] = chooseFor(fight, f.id, style, FIGHT_MINDS, rng, undefined, rules);
       }
       const r = resolveRound(fight, choices, rules, rng);
       fight = r.fight;

@@ -32,7 +32,7 @@ export const SHORT: Record<string, string> = { dazed: 'dazed', back: 'knocked ba
 export const partName = (p: string): string => t(`fight.part.${p}`, PART[p] ?? p);
 
 const WHY: Record<ModWhy, string> = {
-  quick: 'quick strike', powerful: 'powerful strike', group: 'one blow at them all', outnumber: 'two against one', careful: 'careful defence', counter: 'counter', weak: 'too heavy for you',
+  aim: 'aimed', quick: 'quick strike', powerful: 'powerful strike', group: 'one blow at them all', outnumber: 'two against one', careful: 'careful defence', counter: 'counter', weak: 'too heavy for you',
   drew: 'picked up this round', flexible: 'their weapon bends round', fists: 'bare hands against a weapon', weakWeapon: 'weak weapon',
   load: 'armour’s load', shield: 'shield', pain: 'pain', ribs: 'broken ribs', grounded: 'on the ground (a broken leg)', blinded: 'blinded', eye: 'one eye',
   head: 'head wound', torso: 'body wound', leftArm: 'left arm wound', rightArm: 'right arm wound', leftLeg: 'left leg wound', rightLeg: 'right leg wound',
@@ -43,6 +43,7 @@ export const whyName = (w: ModWhy | PenaltyWhy): string => t(`fight.why.${w}`, W
 
 const FATIGUE_WHY: Record<FatigueWhy, string> = {
   hits: 'blows taken', bleeding: 'bleeding', fire: 'burning', powerful: 'powerful strikes', quick: 'quick strikes', group: 'blows at several', careful: 'careful defence', counter: 'counters',
+  nock: 'arrows nocked in haste', outside: 'dodging shots in a melee',
 };
 
 const signed = (n: number): string => (n > 0 ? `+${n}D6` : `−${-n}D6`);
@@ -50,7 +51,7 @@ const signed = (n: number): string => (n > 0 ? `+${n}D6` : `−${-n}D6`);
 /** "3D6 (Sword 2D6, quick strike +1D6, pain −1D6)"; untrained says so. */
 export function poolText(p: PoolWhy): string {
   const base = `${rollableName(p.skill)} ${diceText(p.base)}${p.untrained ? ` ${t('fight.untrainedtag', 'untrained')}` : ''}`;
-  const mods = p.mods.map((m) => (m.why === 'shield' && m.dice ? `${whyName('shield')} +${diceText(m.dice)}` : `${whyName(m.why)} ${signed(m.n)}`));
+  const mods = p.mods.map((m) => (m.dice ? `${whyName(m.why)} +${diceText(m.dice)}` : `${whyName(m.why)} ${signed(m.n)}`));
   return `${diceText(p.dice)} (${[base, ...mods].join(', ')})`;
 }
 

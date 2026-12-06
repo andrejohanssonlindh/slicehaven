@@ -31,7 +31,7 @@ export const MARKS_NEEDED: Record<MotionAct, readonly string[]> = {
  * How a weapon moves in the hand, said on its kind (`moves`, inherited) so a new weapon finds its motions from its
  * kind. `hands` is no weapon at all.
  */
-export const WAYS_OF_MOVING = ['blade', 'two-hander', 'staff', 'spear', 'axe-mace', 'shield', 'hands'] as const;
+export const WAYS_OF_MOVING = ['blade', 'two-hander', 'staff', 'spear', 'axe-mace', 'bow', 'shield', 'hands'] as const;
 export type WayOfMoving = (typeof WAYS_OF_MOVING)[number];
 
 /**

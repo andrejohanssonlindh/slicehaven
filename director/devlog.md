@@ -2,6 +2,16 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Ranged combat: archers in battles (B8d, first slice)
+
+- **Shots in the rules.** There is now a ranged phase before the melee, as in the book. Whoever is free with a bow, crossbow or thrown weapon ready shoots, quickest first. The difficulty comes from metres (short to 10 m, medium to 25, long to 50, very long to 100). It is harder if the target is in a melee, ran, has a shield, or stands just behind something low, and in wind. The target dodges or blocks, and the shot has to beat whichever is higher. Aim, nock and load (a crossbow, with a roll) are side actions. Thrown weapons lie where they land. Someone charging an archer is shot at on the way in.
+- **Cover from the world.** Trunks, boulders, houses and tall walls stop arrows. Low walls, carts, hay, bushes and fences (a new `cover` on the kind) cover whoever stands just behind them.
+- **Archers' minds:** nock, aim, shoot whoever is easiest to hit; step back from someone coming; drop the bow and draw the dagger when they get close. The map's people now carry their sidearm.
+- **Bows in the world:** short bow, war bow, longbow, light and heavy crossbow, throwing knife and axe, javelin. They have models and a new way of holding (the bow out at arm's length). Arrows fly across the field, and a miss sticks in the ground for a while.
+- **Try it:** `/spike3d/?map=field`, blow the war horn. Each band now has two archers. [What was built](design/ranged.md).
+- Not yet: you can't shoot (next: Shoot, Aim and Nock on your panel), then magic.
+- Tests: 15 new unit tests (bands, cover, aiming, nocking, loading, throwing, the order, the archer's mind, mixed battles to an end). The battle browser test now checks that the archers shot.
+
 ## 2026-12-06 — Battles: two bands fight, you watch (B8c)
 
 - **Several fighters in the rules.** A fight now holds sub-fights: one against up to four. Two or more against one get +1D6 on every roll. Someone coming into reach joins a sub-fight on their side, or draws a foe off into one of their own. Several attackers face one defence roll; a lone attacker strikes one of the many (they strike back next round) or all of them at once (the group attack). One who yields is out; the rest fight on.

@@ -353,7 +353,7 @@ describe('spike3d fight', () => {
     const logHas = (text: string) => page.evaluate((x) => [...document.querySelectorAll('#fight .log p')].some((p) => (p.textContent ?? '').startsWith(x)), text);
     // Close in, then strike: first with the edge, then with the point.
     for (const [how, said] of [['cut', 'You strike'], ['thrust', 'You thrust']] as const) {
-      for (let rounds = 0; rounds < 25 && !(await logHas(said)); rounds++) {
+      for (let rounds = 0; rounds < 40 && !(await logHas(said)); rounds++) {
         await page.waitForSelector('#fight .mine button:not([disabled])', { state: 'attached', timeout: 90_000 });
         const can = await page.$$eval('#fight .mine button:not([disabled])', (bs) => bs.map((b) => (b as HTMLElement).dataset.move ?? ''));
         if (can.includes('newgame')) break;

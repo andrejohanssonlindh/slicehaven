@@ -1,4 +1,4 @@
-/* Browser test: a battle the hero watches (B8c): on the field, blow the war horn; both bands march out, and when one sees the other a battle starts; it plays itself round by round (sub-fights, blows floating up, the log, who is down struck through), at a faster speed, to its end; OK ends it, the world goes on, and the injuries are kept. */
+/* Browser test: a battle the hero watches (B8c, B8d archers): on the field, blow the war horn; both bands march out, and when one sees the other a battle starts; it plays itself round by round (sub-fights, blows floating up, the log, who is down struck through), at a faster speed, to its end; OK ends it, the world goes on, and the injuries are kept. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUT, openPage, startEnv, stopEnv, type Env } from './harness';
 
@@ -38,6 +38,8 @@ describe('spike3d battle', () => {
     await page.waitForSelector('#battle button[data-move="ok"]', { timeout: 180_000 });
     expect(await page.$$eval('#battle .log p', (ps) => ps.some((p) => /have won|No one is left/.test(p.textContent ?? '')))).toBe(true);
     expect(await page.$$eval('#battle .log p', (ps) => ps.some((p) => /hits|strikes at/.test(p.textContent ?? '')))).toBe(true);
+    // The archers shot (B8d).
+    expect(await page.$$eval('#battle .log p', (ps) => ps.some((p) => /shoots/.test(p.textContent ?? '')))).toBe(true);
     const down = (await w('Object.keys(w.hurt).length')) as number;
     expect(down).toBeGreaterThan(0);
     await page.click('#battle button[data-move="ok"]');

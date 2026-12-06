@@ -183,6 +183,11 @@ export const WEAPON_HOLDS: Record<WayOfMoving, WeaponHold> = {
     guard: { shoulderR: [-0.3, 0.25, 0.1], elbowR: [-1.05, 0, 0], wristR: [0.4, 0.15, 0] },
     second: -0.1,
   },
+  // A bow (B8d): at ease hanging by the leg; on guard held out at arm's length, the stave upright, the left hand back at the string.
+  bow: {
+    ease: { shoulderR: [-0.1, 0, -0.1], elbowR: [-0.45, 0, 0], wristR: [-0.6, 0, 0] },
+    guard: { shoulderR: [-1.45, 0.1, -0.05], elbowR: [-0.08, 0, 0], wristR: [0, 0, 0], shoulderL: [-1.35, -0.25, 0.35], elbowL: [-1.9, 0, 0], wristL: [0, 0, 0] },
+  },
   // Bare hands: nothing at ease; on guard both fists up.
   hands: {
     ease: {},

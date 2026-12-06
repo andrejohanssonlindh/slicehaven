@@ -1,4 +1,5 @@
 import type { FightStyle } from '../../../core/fightmind';
+import { RANGED_LINES } from '../ranged-lines';
 
 /**
  * A soldier in a band (B8c): goes to the side of a friend already fighting, so two stand against one; alone against
@@ -11,6 +12,7 @@ const style: FightStyle = {
   lines: [
     { when: { alone: true, beaten: 1 }, do: 'offerYield' },
     { when: { beaten: 2 }, do: 'offerYield' },
+    ...RANGED_LINES,
     { do: 'pickUp' },
     { do: 'closeIn', pick: 'help', run: true },
     { when: { attacking: true, outnumbered: true }, do: 'strike', weights: { standard: 2, group: 3 } },

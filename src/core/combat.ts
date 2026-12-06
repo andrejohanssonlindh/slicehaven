@@ -5,6 +5,7 @@ import {
   addFatigue, endOfPhase, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
 } from './damage';
 import { type Roll, advantages, rollDie, rollOpen, rollTable, rollTest } from './dice';
+import { type Band, type CoverWhy, type LineOf, type ShotNeed, BAND_DIFFICULTY, COVER, WIND_DIFFICULTY, bandOf, rangedType, reachOf, withinReach } from './ranged';
 import type { Rng } from './rng';
 
 /**
@@ -21,8 +22,11 @@ import type { Rng } from './rng';
  * knocked out. **Several fighters (B8c):** any number on any number of sides, split into sub-fights (`Melee`), one
  * against up to four; two or more against one get +1D6 (outnumbering); a fighter coming into reach joins a sub-fight on
  * their side's role, or splits a foe off into a new one; a lone attacker strikes one of the many or all of them (the
- * group attack); one defence roll holds against every attacker. Ranged (B8d) builds on the same state. Nothing here
- * knows the 3D world; distances are metres on the ground.
+ * group attack); one defence roll holds against every attacker. **Ranged (B8d):** a ranged phase before the melee (the
+ * book's order): whoever is free with a bow, crossbow or thrown weapon ready shoots, quickest first; the difficulty is
+ * the band's (from metres, `core/ranged.ts`) with cover, and the target dodges or blocks; aiming, nocking and loading
+ * are side actions. Nothing here knows the 3D world; distances are metres on the ground, and what stands between two
+ * people comes in as a function (`FightRules.lineOf`).
  */
 
 // ── Distances (decided, Q45) ────────────────────────────────────────────────────────────────────────────────────
@@ -98,17 +102,25 @@ export interface WeaponStats {
   weak: number;
   /** The fists: no weapon at all. */
   unarmed?: boolean;
+  /** A ranged weapon (B8d): how far it reaches (its band), what its shot deals, and how hard it is to load (Omladdning X). */
+  ranged?: { reach: Band; type: DamageType; dice: Dice; reload?: number };
 }
 
 export interface ShieldStats {
   name: string;
   /** The melee bonus on a block. */
   melee: Dice;
+  /** The bonus on a block against a shot (B8d). */
+  ranged?: Dice;
+  /** Added to the difficulty of any shot at whoever carries it, aware or not (B8d). */
+  cover?: number;
   props: Props;
 }
 
-/** A shield's stats from its row in the shield table (its block bonus "+1T6", its properties). */
-export const shieldFromRow = (row: { sv: string; melee: string; props: string }): ShieldStats => ({ name: row.sv, melee: bonusDice(row.melee), props: parseProps(row.props) });
+/** A shield's stats from its row in the shield table (its block bonus "+1T6", against shots, its cover, its properties). */
+export const shieldFromRow = (row: { sv: string; melee: string; ranged?: string; cover?: string; props: string }): ShieldStats => ({
+  name: row.sv, melee: bonusDice(row.melee), ...(row.ranged ? { ranged: bonusDice(row.ranged) } : {}), ...(row.cover ? { cover: bonusDice(row.cover).mod } : {}), props: parseProps(row.props),
+});
 
 /** The parts of an equipment row the fight reads (`content/chargen/equipment.ts`). */
 export interface WeaponRow {
@@ -117,6 +129,8 @@ export interface WeaponRow {
   h1: string;
   h2: string;
   melee?: { hugg: string; kross: string; stick: string };
+  /** A ranged weapon's band, damage type word and damage line ("Long", "Stick", "4T6+2"). */
+  ranged?: { range: string; type: string; dmg: string };
   props: string;
 }
 
@@ -143,7 +157,10 @@ export function weaponFromRow(row: WeaponRow, base: Dice, physique: Dice): Weapo
     const d = line && damageDice(line, base);
     if (d) damage[type] = hands === 2 && props.Dubbelfattning ? { n: d.n, mod: d.mod + 2 } : d;
   }
-  return { name: row.sv, skill: row.skill, damage, hands, props, weak };
+  const rt = row.ranged ? rangedType(row.ranged.type) : null;
+  const rd = row.ranged && rt ? damageDice(row.ranged.dmg, base) : null;
+  const ranged: WeaponStats['ranged'] = row.ranged && rt && rd ? { reach: reachOf(row.ranged.range), type: rt, dice: rd, ...(props.Omladdning ? { reload: props.Omladdning } : {}) } : undefined;
+  return { name: row.sv, skill: row.skill, damage, hands, props, weak, ...(ranged ? { ranged } : {}) };
 }
 
 /** Bare hands: brawling (`Slagsmål`), base damage as crush, the brawl wound table. */
@@ -219,6 +236,14 @@ export interface Fighter {
   gone?: boolean;
   /** Gave up and was let be (their plea granted, or made to yield): out of the fight, weapons laid down. */
   yielded?: boolean;
+  /** An arrow nocked or a bolt loaded in the ranged weapon they hold (B8d); taking another weapon unloads. */
+  loaded?: boolean;
+  /** Aimed this round (the side action): +2 on the shot, +1D6 with an Easy-aim weapon. */
+  aim?: boolean;
+  /** Ran this round (harder to hit with a shot). */
+  ran?: boolean;
+  /** Harder or easier to hit with a shot for their size: a dwarf +4, a horse −4 (the book; 0 a human). */
+  size?: number;
 }
 
 /**
@@ -295,6 +320,16 @@ export interface Choice {
   /** Strike someone knocked out (no defence; armour doesn't help against cut and thrust). */
   mercy?: string;
   /**
+   * Shoot or throw at someone (B8d), as the main action in the ranged phase: only free, with a ranged weapon ready
+   * (loaded; thrown; or a bow whose arrow can be nocked as part of the shot, for 1 fatigue with Bågpil, free with
+   * Snabbskjuten), at someone in its reach and in the open (`FightRules.lineOf`).
+   */
+  shoot?: string;
+  /** Aim, as the side action: +2 on this round's shot (+1D6 with an Easy-aim weapon). */
+  aim?: boolean;
+  /** Nock an arrow or load a bolt, as the side action: a bow no roll; a crossbow a roll against its Omladdning (under 3 advantages it takes the main action too). */
+  load?: boolean;
+  /**
    * Beg to yield, as the round's main action (a defender still defends): a roll with the pool given (the best of
    * `PLEA_SKILLS`) against the foe's `pleaDifficulty`. Granted, the fight ends and the foe has won, sparing them.
    */
@@ -312,6 +347,10 @@ export interface FightRules {
   tables: Record<DamageType, WoundTableDef>;
   /** Förflyttning difficulty for running (road 6, grass 10, bog 14; +2 at night without dark-sight). */
   ground: number;
+  /** What stands between two people, for a shot (B8d): a number on its difficulty, or null when nothing gets through. Left out: open ground. */
+  lineOf?: LineOf;
+  /** The wind's strength (0 calm .. 4 storm), on shots at medium range and beyond. */
+  wind?: number;
 }
 
 /** One line of what happened, with its rolls. Plain words for the page to put in its own (`t()`). */
@@ -338,6 +377,20 @@ export type LogLine =
     with: DamageType;
     damage?: { weapon: Dice; tactic: number; extra: Dice; armour: number };
   }
+  | {
+    /** A shot or a throw (B8d): the roll against the higher of the difficulty (`need`) and the target's dodge or block. */
+    k: 'shot'; who: string; target: string; item: string; attack: Roll; attackWhy: PoolWhy; need: ShotNeed; how: Defence;
+    defend: Roll | null; defendWhy?: PoolWhy; hit: boolean; advantages: number; with: DamageType;
+    /** Where the arrow or the thrown weapon ends up; `thrown`: the weapon itself flew (it lies there now). */
+    lands: { x: number; z: number }; thrown?: boolean;
+    /** The arrow was nocked as part of the shot: for 1 fatigue (`quick`, Bågpil) or free (Snabbskjuten). */
+    nock?: 'quick' | 'free';
+    whereRoll?: Roll; part?: BodyPart; result?: HitResult; type?: DamageType;
+    damage?: { weapon: Dice; tactic: number; extra: Dice; armour: number };
+  }
+  | { k: 'aim'; who: string }
+  /** Nocked or loaded: `roll` for a crossbow (against its Omladdning), `slow` when it took the main action too. */
+  | { k: 'load'; who: string; item: string; ok: boolean; roll?: Roll; slow?: boolean }
   | { k: 'drop'; who: string; item: string; at: { x: number; z: number } }
   | { k: 'retreat'; who: string; to: { x: number; z: number } }
   /**
@@ -424,7 +477,7 @@ const armsOf = (w: WeaponStats): ('left' | 'right')[] => (w.hands === 2 ? ['left
 const plus = (d: Dice, n: number): Dice => (n === 0 ? d : modify(d, n));
 
 /** Why a change of dice: a tactic, the weapon, picking up, armour's load, or an injury (`PenaltyWhy`). */
-export type ModWhy = 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
+export type ModWhy = 'aim' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
 
 /** A pool and where it came from: the skill (and its dice, or untrained), then every change in whole dice. */
 export interface PoolWhy {
@@ -440,11 +493,12 @@ function poolWhy(f: Fighter, skill: string, mods: PoolWhy['mods'], use: RollUse,
   const own = f.pools[skill];
   const untrained = !(own && (own.n > 0 || own.mod > 0));
   const base = pool(f, skill);
-  const all = mods.filter((m) => m.n);
+  // A mod with `dice` adds them as they are (a shield's +2, aiming's +2); the rest are whole dice on the pool.
+  const all = mods.filter((m) => m.n || (m.dice && (m.dice.n || m.dice.mod)));
   if (add) all.unshift({ why: 'shield', n: add.n, dice: add });
   for (const p of penaltyParts(f.injuries, use)) all.push({ why: p.why, n: -p.n });
-  const start = add ? { n: base.n + add.n, mod: base.mod + add.mod } : base;
-  const change = all.filter((m) => m.why !== 'shield').reduce((s, m) => s + m.n, 0);
+  const start = all.filter((m) => m.dice).reduce((d, m) => ({ n: d.n + m.dice!.n, mod: d.mod + m.dice!.mod }), base);
+  const change = all.filter((m) => !m.dice).reduce((s, m) => s + m.n, 0);
   return { skill, base, untrained, mods: all, dice: plus(start, change) };
 }
 
@@ -616,6 +670,7 @@ function moveAll(fight: Fight, wants: { f: Fighter; to: { x: number; z: number }
   }
   for (const m of movers) {
     const metres = dist(m.f, m.from);
+    if (m.run && m.roll?.success && metres > WALK) m.f.ran = true;
     log.push({ k: 'move', who: m.f.id, to: { x: m.f.x, z: m.f.z }, metres, ...(m.run ? { ran: !!m.roll?.success } : {}), ...(m.roll ? { roll: m.roll } : {}) });
   }
 }
@@ -658,7 +713,9 @@ export function canHold(f: Fighter, item: FightItem): boolean {
 /** The fighter with this item in its hand, having just taken it (−1D6 on the next roll unless quick to draw). */
 export function holding(f: Fighter, item: FightItem): Fighter {
   const slot = item.shield ? 'shield' : 'weapon';
-  return { ...f, [slot]: { id: item.id, ...(item.weapon ? { weapon: item.weapon } : {}), ...(item.shield ? { shield: item.shield } : {}) }, drew: true };
+  const out: Fighter = { ...f, [slot]: { id: item.id, ...(item.weapon ? { weapon: item.weapon } : {}), ...(item.shield ? { shield: item.shield } : {}) }, drew: true };
+  if (slot === 'weapon') delete out.loaded;
+  return out;
 }
 
 /** More damage for advantages: +2 each (each +4 a die), or +1D6 each with a Dangerous weapon. */
@@ -700,30 +757,195 @@ function strike(
   };
   if (hit) {
     const tacticDice = tactic === 'quick' ? -1 : tactic === 'powerful' ? 2 + (w.props.Kraftfull ? 1 : 0) : 0;
-    // Every advantage buys more damage for now: +2 each, +1D6 each with a Dangerous weapon (choosing edges is B8b).
-    // Every +4 is a die (the director: 2 advantages are +1D6, 5 are +2D6+2), as pools are always written.
-    const extra = moreDamage(adv, !!w.props.Vådlig);
-    const damage = { n: Math.max(0, dice.n + tacticDice), mod: dice.mod };
-    const part = hitPart(whereRoll.total);
-    const armour = armourAgainst(d, part, type, piercingOf(w, type, d));
-    const result = rollHit({
-      type: w.unarmed ? 'brawl' : type, damage, extra, part, armour,
-      wounding: w.props.Sargande, brutal: w.props.Brutal, shallow: !!w.props.Ytlig, vitality: pool(d, 'attr:Livskraft'), victim: d.injuries,
-    }, rules.tables, rng);
-    d.injuries = result.after;
-    Object.assign(line, { part, result, type, whereRoll, damage: { weapon: dice, tactic: tacticDice, extra, armour } });
-    log.push(line);
-    // Someone killed lets go of everything; a wound that says *drops* lets go of what is in the arm hit.
-    if (result.after.dead) dropFrom(fight, d, [undefined], rng, log);
-    else {
-      const drops = (result.serious?.effects ?? []).filter((e) => e.k === 'drop');
-      if (drops.length) dropFrom(fight, d, drops.map((e) => ('part' in e ? e.part : undefined)), rng, log);
-      // A broken arm is useless: what it held falls.
-      const arms = result.risks.flatMap((r) => (r.happened && r.effect.k === 'break' && (r.effect.area === 'leftArm' || r.effect.area === 'rightArm') ? [r.effect.area] : []));
-      if (arms.length) dropFrom(fight, d, arms, rng, log);
-    }
+    applyHit(fight, d, w, type, dice, tacticDice, adv, whereRoll, rules, rng, line, log);
   } else log.push(line);
   return { hit, margin, def: rolled, atk: { roll: atk, why: atkWhy } };
+}
+
+/**
+ * A blow or a shot that landed: where (the D10), the damage (the weapon's, a tactic's dice, advantages as more damage,
+ * less armour), the wound, and what the victim drops. Fills in `line` and logs it.
+ */
+function applyHit(
+  fight: Fight, d: Fighter, w: WeaponStats, type: DamageType, dice: Dice, tacticDice: number, adv: number, whereRoll: Roll, rules: FightRules, rng: Rng,
+  line: Extract<LogLine, { k: 'attack' | 'shot' }>, log: LogLine[],
+): void {
+  // Every advantage buys more damage for now: +2 each, +1D6 each with a Dangerous weapon (choosing edges is B8b).
+  // Every +4 is a die (the director: 2 advantages are +1D6, 5 are +2D6+2), as pools are always written.
+  const extra = moreDamage(adv, !!w.props.Vådlig);
+  const damage = { n: Math.max(0, dice.n + tacticDice), mod: dice.mod };
+  const part = hitPart(whereRoll.total);
+  const armour = armourAgainst(d, part, type, piercingOf(w, type, d));
+  const result = rollHit({
+    type: w.unarmed ? 'brawl' : type, damage, extra, part, armour,
+    wounding: w.props.Sargande, brutal: w.props.Brutal, shallow: !!w.props.Ytlig, vitality: pool(d, 'attr:Livskraft'), victim: d.injuries,
+  }, rules.tables, rng);
+  d.injuries = result.after;
+  Object.assign(line, { part, result, type, whereRoll, damage: { weapon: dice, tactic: tacticDice, extra, armour } });
+  log.push(line);
+  // Someone killed lets go of everything; a wound that says *drops* lets go of what is in the arm hit.
+  if (result.after.dead) dropFrom(fight, d, [undefined], rng, log);
+  else {
+    const drops = (result.serious?.effects ?? []).filter((e) => e.k === 'drop');
+    if (drops.length) dropFrom(fight, d, drops.map((e) => ('part' in e ? e.part : undefined)), rng, log);
+    // A broken arm is useless: what it held falls.
+    const arms = result.risks.flatMap((r) => (r.happened && r.effect.k === 'break' && (r.effect.area === 'leftArm' || r.effect.area === 'rightArm') ? [r.effect.area] : []));
+    if (arms.length) dropFrom(fight, d, arms, rng, log);
+  }
+}
+
+/** Add fatigue for a reason (a tactic, nocking in a hurry, defending outside one's phase). */
+function tire(f: Fighter, n: number, why: FatigueWhy): void {
+  if (!n) return;
+  f.injuries = structuredClone(f.injuries);
+  addFatigue(f.injuries, n, why);
+}
+
+// ── Ranged (B8d) ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A thrown weapon: the weapon itself flies (and lies where it lands). */
+export const isThrown = (w: WeaponStats): boolean => w.skill === 'Kastvapen';
+
+/** The ranged weapon in their hand, as the fight needs it, or null. */
+export const rangedOf = (f: Fighter): WeaponStats | null => {
+  const w = weaponOf(f);
+  return w.ranged ? w : null;
+};
+
+/** Does the ranged weapon they hold want an arrow or a bolt before it can shoot? */
+export const needsLoading = (f: Fighter): boolean => {
+  const w = rangedOf(f);
+  return !!w && !isThrown(w) && !f.loaded;
+};
+
+/** Could they shoot this round: a ranged weapon loaded, thrown, or a bow whose arrow can be nocked with the shot (Bågpil, Snabbskjuten)? */
+export function readyToShoot(f: Fighter): boolean {
+  const w = rangedOf(f);
+  return !!w && (!needsLoading(f) || !!w.props.Bågpil || !!w.props.Snabbskjuten);
+}
+
+/**
+ * How hard a shot from one to the other is (the book p. 87, in metres): the band's difficulty, +4 if the target is in
+ * a melee, +4 if they ran this round, what stands between (`FightRules.lineOf`), their shield's cover, the wind past
+ * short range, their size. Null when it can't be made: out of the weapon's reach, adjacent, or nothing gets through.
+ */
+export function shotNeed(fight: Fight, s: Fighter, t: Fighter, rules: Pick<FightRules, 'lineOf' | 'wind'>): ShotNeed | null {
+  const w = rangedOf(s);
+  const metres = dist(s, t);
+  const band = bandOf(metres);
+  if (!w?.ranged || !band || !withinReach(w.ranged.reach, metres)) return null;
+  const line = rules.lineOf ? rules.lineOf(s, t) : 0;
+  if (line === null) return null;
+  const mods: { why: CoverWhy; n: number }[] = [];
+  if (meleeOf(fight, t.id)) mods.push({ why: 'melee', n: COVER.melee });
+  if (t.ran) mods.push({ why: 'running', n: COVER.running });
+  if (line) mods.push({ why: 'cover', n: line });
+  const shield = t.shield?.shield?.cover ?? 0;
+  if (shield) mods.push({ why: 'shield', n: shield });
+  if (rules.wind && band !== 'short') mods.push({ why: 'wind', n: WIND_DIFFICULTY[Math.min(4, rules.wind)] });
+  if (t.size) mods.push({ why: 'size', n: t.size });
+  const base = BAND_DIFFICULTY[band];
+  const total = base + mods.reduce((n, m) => n + m.n, 0);
+  return Number.isFinite(total) ? { band, metres, base, mods, total } : null;
+}
+
+/** The pool for a shot and why: the weapon's skill, aiming (+2, or +1D6 with Easy aim), too little Physique, drawing this round, injuries. */
+export function shotWhy(f: Fighter): PoolWhy {
+  const w = weaponOf(f);
+  const aim: PoolWhy['mods'][number] = !f.aim ? { why: 'aim', n: 0 } : w.props.Lättsiktad ? { why: 'aim', n: 1 } : { why: 'aim', n: 0, dice: { n: 0, mod: 2 } };
+  return poolWhy(f, w.skill, [aim, { why: 'weak', n: -w.weak }, { why: 'drew', n: f.drew && !w.props.Snabbdragen ? -1 : 0 }], { kind: 'combat', arms: armsOf(w) });
+}
+
+/** How someone defends against a shot (only a dodge, or a block with the shield's bonus against shots): the way chosen, else the best; null if they can't. */
+export function shotDefence(f: Fighter, chosen?: Defence): { how: Exclude<Defence, 'none'>; dice: Dice; why: PoolWhy } | null {
+  if (!canAct(f)) return null;
+  const drew = { why: 'drew' as ModWhy, n: f.drew ? -1 : 0 };
+  const options: { how: Exclude<Defence, 'none'>; why: PoolWhy }[] = [{ how: 'dodge', why: poolWhy(f, 'Undvika', [{ why: 'load', n: -f.loadDice }, drew], { kind: 'movement' }) }];
+  const sh = f.shield?.shield;
+  if (sh) options.push({ how: 'block', why: poolWhy(f, 'Sköld', [drew], { kind: 'combat', arms: ['left'] }, sh.ranged ?? { n: 0, mod: 0 }) });
+  const all = options.map((o) => ({ how: o.how, dice: o.why.dice, why: o.why }));
+  return all.find((o) => o.how === chosen) ?? all.reduce((a, b) => (poolMean(b.dice) > poolMean(a.dice) ? b : a));
+}
+
+/**
+ * One shot or throw: the roll against the higher of the difficulty and the target's defence (a bad defence can't make
+ * them easier to hit); a tie hits. The target defends if they can, +1 fatigue when they are busy in a melee (defending
+ * outside their own phase). The arrow is spent, a thrown weapon lies where it lands.
+ */
+function shootAt(fight: Fight, s: Fighter, t: Fighter, need: ShotNeed, rules: FightRules, rng: Rng, log: LogLine[], defendWith?: Defence): void {
+  const w = weaponOf(s);
+  const r = w.ranged!;
+  let nock: 'quick' | 'free' | undefined;
+  if (needsLoading(s)) {
+    nock = w.props.Snabbskjuten ? 'free' : 'quick';
+    if (nock === 'quick') tire(s, 1, 'nock');
+  }
+  const atkWhy = shotWhy(s);
+  const atk = rollOpen(atkWhy.dice, rng, 'Shot');
+  const whereRoll = rollTable(10, rng, 'Where');
+  const dp = shotDefence(t, defendWith);
+  const def = dp ? rollOpen(dp.dice, rng, 'Defence') : null;
+  if (def && meleeOf(fight, t.id)) tire(t, 1, 'outside');
+  const needTotal = Math.max(need.total, def?.total ?? 0);
+  const hit = atk.total >= needTotal;
+  const adv = hit ? advantages(atk.total - needTotal) : 0;
+  // Where it ends up: at the target's feet on a hit; on a miss a few metres past them, along the line.
+  const d = dist(s, t) || 1, ux = (t.x - s.x) / d, uz = (t.z - s.z) / d;
+  const past = hit ? 0.3 : 2 + rollDie(6, rng);
+  const lands = { x: t.x + ux * past, z: t.z + uz * past };
+  const item = s.weapon!;
+  const thrown = isThrown(w);
+  const line: Extract<LogLine, { k: 'shot' }> = {
+    k: 'shot', who: s.id, target: t.id, item: item.id, attack: atk, attackWhy: atkWhy, need, how: def ? dp!.how : 'none', defend: def,
+    ...(def ? { defendWhy: dp!.why } : {}), hit, advantages: adv, with: r.type, lands, ...(thrown ? { thrown } : {}), ...(nock ? { nock } : {}),
+  };
+  if (thrown) {
+    s.weapon = null;
+    fight.ground.push({ ...item, ...lands });
+  }
+  s.loaded = false;
+  if (hit) applyHit(fight, t, { ...w, damage: { [r.type]: r.dice } }, r.type, r.dice, 0, adv, whereRoll, rules, rng, line, log);
+  else log.push(line);
+}
+
+/**
+ * The ranged phase (the book's first phase): everyone who chose to shoot, is free (in no melee) and has their weapon
+ * ready, shoots, quickest first (Reaktion, rolled only when two or more shoot); a hit counts at once, so it can stop
+ * the victim's own shot. Returns who shot (their main action is spent).
+ */
+function rangedPhase(fight: Fight, choices: Record<string, Choice>, spent: Set<string>, rules: FightRules, rng: Rng, log: LogLine[]): Set<string> {
+  const shot = new Set<string>();
+  const shooters = fight.fighters.filter((f) => canAct(f) && choices[f.id]?.shoot && !spent.has(f.id) && !meleeOf(fight, f.id) && readyToShoot(f));
+  const quick = new Map(shooters.length > 1 ? shooters.map((f) => [f.id, reactionRoll(f, rng).total]) : []);
+  shooters.sort((a, b) => (quick.get(b.id) ?? 0) - (quick.get(a.id) ?? 0));
+  for (const s of shooters) {
+    if (!canAct(s) || !readyToShoot(s)) continue;
+    const t = byId(fight, choices[s.id].shoot!);
+    if (!t || !canAct(t) || t.side === s.side) continue;
+    const need = shotNeed(fight, s, t, rules);
+    if (!need) continue;
+    const dw = choices[t.id]?.defendWith;
+    shootAt(fight, s, t, need, rules, rng, log, dw === 'dodge' || dw === 'block' ? dw : undefined);
+    shot.add(s.id);
+  }
+  return shot;
+}
+
+/** Nock an arrow (no roll) or load a bolt (a roll against Omladdning: under 3 advantages it takes the main action too, `spent`). */
+function load(f: Fighter, spent: Set<string>, rng: Rng, log: LogLine[]): void {
+  const w = rangedOf(f);
+  if (!w || !needsLoading(f) || !f.weapon) return;
+  const x = w.ranged?.reload;
+  if (!x) {
+    f.loaded = true;
+    log.push({ k: 'load', who: f.id, item: f.weapon.id, ok: true });
+    return;
+  }
+  const roll = rollTest(poolWhy(f, w.skill, [{ why: 'weak', n: -w.weak }], { kind: 'combat', arms: armsOf(w) }).dice, x, rng, 'Reload');
+  const fast = !!roll.success && (roll.advantages ?? 0) >= 3;
+  f.loaded = !!roll.success;
+  if (!fast) spent.add(f.id);
+  log.push({ k: 'load', who: f.id, item: f.weapon.id, ok: !!roll.success, roll, ...(fast ? {} : { slow: true }) });
 }
 
 /** Who attacks next round, after the defender's tactic and the result (p. 89). */
@@ -813,7 +1035,13 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
   // The second half of a round that paused when blades crossed: side actions and the opening are done.
   const resumed = !!fight.midRound;
   delete fight.midRound;
-  if (!resumed) for (const f of fight.fighters) f.drew = false;
+  if (!resumed) for (const f of fight.fighters) {
+    f.drew = false;
+    delete f.aim;
+    delete f.ran;
+  }
+  // Who has used their main action on a side action already (a slow reload).
+  const spent = new Set<string>();
 
   // Side actions (one each): pick up (also in a melee), draw, move (only when free). The side with the upper hand goes
   // first; free, two reaching for the same thing roll Reaktion for it (the book's order, rolled only when it matters).
@@ -844,6 +1072,14 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
     } else if (c.draw) {
       const i = (f.belt ?? []).findIndex((b) => b.id === c.draw);
       const item = f.belt?.[i];
+      // A bow or crossbow in hand is let fall to draw a weapon for close work (B8d: the archer's sidearm).
+      if (item?.weapon && f.weapon && rangedOf(f) && !isThrown(weaponOf(f))) {
+        const at = { x: f.x + 0.4, z: f.z + 0.2 };
+        fight.ground.push({ ...f.weapon, ...at });
+        log.push({ k: 'drop', who: f.id, item: f.weapon.id, at });
+        f.weapon = null;
+        f.loaded = false;
+      }
       if (item && canHold(f, item)) {
         f.belt!.splice(i, 1);
         Object.assign(f, holding(f, item));
@@ -857,9 +1093,19 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
         f.belt = [...(f.belt ?? []), item];
         log.push({ k: 'stow', who: f.id, item: item.id });
       }
+    } else if (c.load) load(f, spent, rng, log);
+    else if (c.aim && rangedOf(f) && !meleeOf(fight, f.id)) {
+      f.aim = true;
+      log.push({ k: 'aim', who: f.id });
     } else if (c.move && !meleeOf(fight, f.id)) moving.push({ f, to: c.move, run: !!c.move.run });
   }
-  if (moving.length) moveAll(fight, moving, rules, rng, log);
+  // The ranged phase (B8d), the book's first: those who shoot make their side action (a step) and shoot; then everyone
+  // else moves, in the melee phase, so someone charging an archer is shot at on the way in.
+  const shooting = moving.filter((m) => choices[m.f.id]?.shoot);
+  if (shooting.length) moveAll(fight, shooting, rules, rng, log);
+  const shot = resumed ? new Set<string>() : rangedPhase(fight, choices, spent, rules, rng, log);
+  const walking = moving.filter((m) => !choices[m.f.id]?.shoot && canAct(m.f));
+  if (walking.length) moveAll(fight, walking, rules, rng, log);
 
   // Sub-fights open, or are joined, where foes stand within reach.
   if (!resumed) {
@@ -912,7 +1158,7 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
   const next = new Map<Melee, { side: number; why?: 'counter' | 'held' | 'careful' | 'turn' }>();
   for (const m of [...fight.melees]) {
     if (fight.winner !== null && fight.spared) break;
-    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand);
+    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !shot.has(a.id) && !spent.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand);
     const defenders = m.ids.map((id) => byId(fight, id)!).filter((d) => d && d.side !== m.attacker && canAct(d));
     if (!attackers.length || !defenders.length) continue;
     // Breaking off (not in the round it opened, not while down): step back out of the sub-fight.
@@ -936,11 +1182,6 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
       return t && attackTactics(a, foes).includes(t) ? t : 'standard';
     };
     const defTactic = (d: Fighter): DefenceTactic => choices[d.id]?.defend ?? 'standard';
-    const tire = (f: Fighter, n: number, why: FatigueWhy) => {
-      if (!n) return;
-      f.injuries = structuredClone(f.injuries);
-      addFatigue(f.injuries, n, why);
-    };
     const defFatigue = (d: Fighter) => {
       const t = defTactic(d);
       if (t !== 'standard' && canAct(d)) tire(d, tacticFatigue(null, t, weaponOf(d)), t === 'defensive' ? 'careful' : 'counter');

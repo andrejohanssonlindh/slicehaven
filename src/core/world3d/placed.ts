@@ -36,6 +36,7 @@ export class PlacedIndex implements ShapeSource {
   private readonly made = new Map<string, ChunkContent>();
   private readonly shapes = new Map<string, Shape[]>();
   private readonly sights = new Map<string, Shape[]>();
+  private readonly covers = new Map<string, { shape: Shape; cover: number }[]>();
 
   constructor(layout: Pick<Layout, 'trees' | 'props'>, private readonly things: Things, private readonly generator?: ChunkGenerator) {
     const at = (x: number, z: number): ChunkContent => {
@@ -101,6 +102,26 @@ export class PlacedIndex implements ShapeSource {
         const th = this.things;
         s = [...c.trees.map(treeProp), ...c.props].filter((p) => th.blocksSight(p)).flatMap((p) => th.shapes(p));
         this.sights.set(k, s);
+      }
+      out.push(...s);
+    }
+    return out;
+  }
+
+  /** What gives cover against shots (plan B8d: a kind's `cover`, things the eye sees over) that may touch a rectangle, with how much. */
+  coverNear(x0: number, z0: number, x1: number, z1: number): readonly { shape: Shape; cover: number }[] {
+    const out: { shape: Shape; cover: number }[] = [];
+    for (const [i, j] of this.chunksIn(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5)) {
+      const k = chunkKey(i, j);
+      let s = this.covers.get(k);
+      if (!s) {
+        const c = this.chunk(i, j);
+        const th = this.things;
+        s = c.props.flatMap((p) => {
+          const cover = th.get(p.kind).cover ?? 0;
+          return cover > 0 && !th.blocksSight(p) ? th.shapes(p).map((shape) => ({ shape, cover })) : [];
+        });
+        this.covers.set(k, s);
       }
       out.push(...s);
     }

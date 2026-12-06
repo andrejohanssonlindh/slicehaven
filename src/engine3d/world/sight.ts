@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { THINGS } from '../../content/things';
 import type { Actor } from '../../core/world3d/actors';
 import { CHUNK } from '../../core/world3d/chunks';
+import { coverOnLine } from '../../core/world3d/cover';
 import { houseWalls, sightWalls } from '../../core/world3d/layout';
 import type { Shape } from '../../core/world3d/space';
 import { RAYS, type SightLight, angleGap, castSight, lightReach, litSeenAt, seenAt, visibleLights } from '../../core/world3d/vision';
@@ -69,6 +70,17 @@ export class Sight {
     // (Asked of the index, not of the standing houses: sight reaches past what has been stood up.)
     for (const l of w.houseIndex.liteNear(h.x - range, h.z - range, h.x + range, h.z + range)) out.push(...(l.built.place.id === h.house ? [...houseWalls(l.built, h.level === 0), ...sightWalls(l.built, h.level)] : [l.box]));
     return out;
+  }
+
+  /**
+   * What a shot from one spot to another meets (plan B8d, `FightRules.lineOf`): null if a trunk, a boulder or a house
+   * stops it, else the cover of something low standing just before the target (`core/world3d/cover.ts`).
+   */
+  shotLine(a: { x: number; z: number }, b: { x: number; z: number }): number | null {
+    const w = this.w;
+    const x0 = Math.min(a.x, b.x) - 1, z0 = Math.min(a.z, b.z) - 1, x1 = Math.max(a.x, b.x) + 1, z1 = Math.max(a.z, b.z) + 1;
+    const blockers: Shape[] = [...w.placed.sightNear(x0, z0, x1, z1), ...w.houseIndex.liteNear(x0, z0, x1, z1).map((l) => l.box)];
+    return coverOnLine(a, b, blockers, w.placed.coverNear(x0, z0, x1, z1));
   }
 
   /** Cast the rays again if the eye moved, the range changed or the hero stepped through a door. */

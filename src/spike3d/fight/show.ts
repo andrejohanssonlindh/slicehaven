@@ -292,7 +292,7 @@ export function makePlayback(ctx: FightCtx): Playback {
           log(of(l.who, ['fight.stowed.you', 'You put away the {thing}.'], ['fight.stowed', '{who} puts away the {thing}.'], { thing: ctx.kindName(l.item) }), l.who === 'hero' ? 'you' : 'they');
           break;
         case 'draw':
-          if (l.who === 'hero') w.gear.drawOwn(l.item);
+          w.gear.drawCarried(l.who, l.item);
           log(of(l.who, ['fight.drew.you', 'You draw your {thing}.'], ['fight.drew', '{who} draws a {thing}.'], { thing: ctx.kindName(l.item) }), l.who === 'hero' ? 'you' : 'they');
           break;
         case 'pickUp':

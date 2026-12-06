@@ -1,6 +1,6 @@
 {
  "name": "field",
- "about": "A field for battles (B8c): two bands camp at either end, the Reeve's men in the west and brigands in the east, 80 m apart, too far to see each other. Blow the war horn by the hero (tap it) and both march out; when one sees the other a battle starts, and you watch it, or walk about. A few boulders, walls and a cart stand about for cover (ranged fighting comes next). Try /spike3d/?map=field; to see it again, New game.",
+ "about": "A field for battles (B8c, B8d): two bands camp at either end, the Reeve's men in the west and brigands in the east, 80 m apart, too far to see each other; each has four at arms and two archers. Blow the war horn by the hero (tap it) and both march out, the archers to the low walls; when one sees the other a battle starts, and you watch it, or walk about. Boulders and oaks stop arrows; the low walls, the cart, hay and bushes cover whoever stands just behind them. Try /spike3d/?map=field; to see it again, New game.",
  "seed": 7,
  "size": 112,
  "roads": [],
@@ -208,6 +208,58 @@
    "at": [
     40,
     3.9
+   ]
+  },
+  "camp-reeve5": {
+   "at": [
+    -43,
+    -2
+   ],
+   "face": 0
+  },
+  "camp-reeve6": {
+   "at": [
+    -43,
+    2
+   ],
+   "face": 0
+  },
+  "camp-brigand5": {
+   "at": [
+    43,
+    -2
+   ]
+  },
+  "camp-brigand6": {
+   "at": [
+    43,
+    2
+   ]
+  },
+  "bows-w1": {
+   "at": [
+    -17.2,
+    -6
+   ],
+   "face": 0
+  },
+  "bows-w2": {
+   "at": [
+    -17.2,
+    6
+   ],
+   "face": 0
+  },
+  "bows-e1": {
+   "at": [
+    17.2,
+    -5
+   ]
+  },
+  "bows-e2": {
+   "at": [
+    17.2,
+    6.5
    ]
   }
  },
@@ -444,6 +496,122 @@
     {
      "do": "stay",
      "at": "camp-brigand4",
+     "face": "field"
+    }
+   ]
+  },
+  {
+   "id": "reeve5",
+   "is": [
+    "human",
+    "guard-bow"
+   ],
+   "seed": 15,
+   "level": "capable",
+   "band": "reeve",
+   "at": [
+    -43,
+    -2
+   ],
+   "does": [
+    {
+     "when": {
+      "heard": "horn"
+     },
+     "do": "stay",
+     "at": "bows-w1",
+     "face": "field"
+    },
+    {
+     "do": "stay",
+     "at": "camp-reeve5",
+     "face": "field"
+    }
+   ]
+  },
+  {
+   "id": "reeve6",
+   "is": [
+    "human",
+    "guard-bow"
+   ],
+   "seed": 16,
+   "level": "capable",
+   "band": "reeve",
+   "at": [
+    -43,
+    2
+   ],
+   "does": [
+    {
+     "when": {
+      "heard": "horn"
+     },
+     "do": "stay",
+     "at": "bows-w2",
+     "face": "field"
+    },
+    {
+     "do": "stay",
+     "at": "camp-reeve6",
+     "face": "field"
+    }
+   ]
+  },
+  {
+   "id": "brigand5",
+   "is": [
+    "human",
+    "brigand-bow"
+   ],
+   "seed": 35,
+   "level": "capable",
+   "band": "brigands",
+   "at": [
+    43,
+    -2
+   ],
+   "does": [
+    {
+     "when": {
+      "heard": "horn"
+     },
+     "do": "stay",
+     "at": "bows-e1",
+     "face": "field"
+    },
+    {
+     "do": "stay",
+     "at": "camp-brigand5",
+     "face": "field"
+    }
+   ]
+  },
+  {
+   "id": "brigand6",
+   "is": [
+    "human",
+    "brigand-bow"
+   ],
+   "seed": 36,
+   "level": "capable",
+   "band": "brigands",
+   "at": [
+    43,
+    2
+   ],
+   "does": [
+    {
+     "when": {
+      "heard": "horn"
+     },
+     "do": "stay",
+     "at": "bows-e2",
+     "face": "field"
+    },
+    {
+     "do": "stay",
+     "at": "camp-brigand6",
      "face": "field"
     }
    ]

@@ -36,6 +36,15 @@ const ROWS: Record<string, { moves: WayOfMoving; row: string; look: string; spot
   'steel-mace': { moves: 'axe-mace', row: 'Stålklubba', look: 'A short mace of steel.' },
   flail: { moves: 'axe-mace', row: 'Stridsgissel', look: 'A flail: an iron ball on a short chain.' },
   'binderakk-hammer': { moves: 'two-hander', row: 'Binderakkhammare', look: 'A Binderakk hammer: a great iron head on a haft as long as a tirak is tall.', spot: 6 },
+  // Ranged (B8d): held as a bow is (out at arm's length), a crossbow couched like a spear; thrown ones as their like.
+  'short-bow': { moves: 'bow', row: 'Kortbåge', look: 'A short bow of horn and wood.', spot: 6 },
+  'war-bow': { moves: 'bow', row: 'Stridsbåge', look: 'A war bow, its stave as thick as two fingers.', spot: 6 },
+  longbow: { moves: 'bow', row: 'Långbåge', look: 'A longbow of yew, taller than most who draw it.', spot: 6 },
+  'light-crossbow': { moves: 'spear', row: 'Lätt armborst', look: 'A light crossbow with a stirrup at the front.', spot: 6 },
+  'heavy-crossbow': { moves: 'spear', row: 'Tungt armborst', look: 'A heavy crossbow, its bow of steel.', spot: 6 },
+  'throwing-knife': { moves: 'blade', row: 'Kastkniv', look: 'A throwing knife, weighted at the tip.', spot: 12 },
+  'throwing-axe': { moves: 'axe-mace', row: 'Kastyxa', look: 'A throwing axe with a light head.', spot: 10 },
+  javelin: { moves: 'spear', row: 'Kastspjut', look: 'A javelin, slim and light.', spot: 6 },
 };
 
 /**

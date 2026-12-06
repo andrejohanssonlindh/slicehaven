@@ -39,4 +39,4 @@
 - With vision on, a battle far off is in the dark until you walk nearer (Watch moves the view, not your eyes).
 
 ## Ranged and magic
-Next, in this order (the director): [ranged](#) (bows, crossbows, thrown, range from metres, cover from the world, aim, nock, load) and then magic ([the proposal](magic.md), Q53 taken as agreed: fire first). Each will be tried on this same field: archers on both sides, then a hedge witch.
+Next, in this order (the director): [ranged](ranged.md) (first slice built the same day: archers on both sides) and then magic ([the proposal](magic.md), Q53 taken as agreed: fire first). Each will be tried on this same field: archers on both sides, then a hedge witch.

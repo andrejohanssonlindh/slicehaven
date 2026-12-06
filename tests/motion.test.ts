@@ -108,7 +108,7 @@ describe('the motion library', () => {
     expect(THINGS.get('war-hammer').moves).toBe('axe-mace');
     for (const id of THINGS.placeable) {
       const k = THINGS.get(id);
-      if (k.weapon && k.hands === 2) expect(['two-hander', 'staff', 'spear'], id).toContain(k.moves);
+      if (k.weapon && k.hands === 2) expect(['two-hander', 'staff', 'spear', 'bow'], id).toContain(k.moves);
     }
     // Held in both hands, it says where the second hand goes.
     expect(modelOf(THINGS.get('binderakk-hammer'))!.grip2).toBeGreaterThan(modelOf(THINGS.get('binderakk-hammer'))!.grip!);

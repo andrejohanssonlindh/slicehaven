@@ -38,6 +38,7 @@ import { Battles } from './battles';
 import { Fights } from './fights';
 import type { SavedStain } from '../blood';
 import { Bleeding } from './bleeding';
+import { Missiles } from './missiles';
 import { Effects } from './effects';
 import { Figures, personFigure } from './figures';
 import { Filaments } from './filaments';
@@ -228,6 +229,8 @@ export class SpikeWorld {
   // --- the parts ---
   readonly figures = new Figures(this);
   readonly bleeding = new Bleeding(this);
+  /** Arrows, bolts and thrown weapons in flight (B8d), looks only. */
+  readonly missiles = new Missiles(this);
   readonly effects = new Effects(this);
   readonly fights = new Fights(this);
   readonly battles = new Battles(this);
@@ -822,6 +825,7 @@ export class SpikeWorld {
     }
     this.figures.step(dt);
     this.bleeding.step(dt);
+    this.missiles.step(dt);
     this.effects.step(dt);
 
     this.placeCamera();

@@ -25,6 +25,7 @@ const walls: ThingDef[] = [
     is: 'structure',
     look: 'A low wall of fieldstone, knee-high.',
     len: 3,
+    cover: 8,
     foot: [{ run: 0.3 }],
     draw: (p) => fromParts(stonewall(p.len, p.seed)),
   },

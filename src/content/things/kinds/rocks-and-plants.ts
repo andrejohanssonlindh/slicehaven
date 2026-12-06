@@ -9,6 +9,7 @@ const things: ThingDef[] = [
     id: 'shrub',
     is: 'plant',
     look: 'A low, thick bush.',
+    cover: 4,
     foot: [{ circle: 0.5 }],
     filament: { kind: 'thicket' },
     draw: (p) => ({ meshes: [], lumps: { material: 'bush', lumps: buildShrub(p.seed) } }),

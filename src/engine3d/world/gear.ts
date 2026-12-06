@@ -24,6 +24,8 @@ export class Gear {
   private readonly heldGs: THREE.Object3D[] = [];
   /** How often each called fighter has come afresh (not saved, as they aren't). */
   private freshGear: Record<string, number> = {};
+  /** The sidearms the map's people carry into a fight (B8d), by the id they will have once drawn: whose, what kind. Not things until drawn. */
+  private readonly sidearms = new Map<string, { who: string; kind: string }>();
 
   constructor(private readonly w: SpikeWorld) {}
 
@@ -72,7 +74,25 @@ export class Gear {
     return this.drawOwnGear(who, kind, 'shield');
   }
 
-  private drawOwnGear(who: string, kind: string, slot: 'weapon' | 'shield'): string | null {
+  /**
+   * One of the map's people carries their own sidearm (their sheet's, plan B8d: an archer's dagger) into a fight: the
+   * id it will have once drawn (`drawCarried`), or null if it was drawn before (and is in hand or lies somewhere).
+   */
+  sidearmFor(who: string, kind: string): string | null {
+    const id = this.ownGearId(who, 'sidearm');
+    if (this.carry.loose[id] || !THINGS.has(kind)) return null;
+    this.sidearms.set(id, { who, kind });
+    return id;
+  }
+
+  /** Draw something carried into the hand: the hero's own gear (`drawOwn`), or one of the map's people's sidearm. */
+  drawCarried(who: string, id: string): boolean {
+    if (who === 'hero') return this.drawOwn(id);
+    const s = this.sidearms.get(id);
+    return !!s && s.who === who && this.drawOwnGear(who, s.kind, 'sidearm') === id;
+  }
+
+  private drawOwnGear(who: string, kind: string, slot: 'weapon' | 'shield' | 'sidearm'): string | null {
     const id = this.ownGearId(who, slot), carry = this.carry;
     if (carry.loose[id]) return carry.loose[id].wield === who ? id : null;
     const a = this.w.cast.find((c) => c.who.id === who)?.mind.actor;
@@ -86,7 +106,7 @@ export class Gear {
    * The id of someone's own weapon or shield: `gladiator:weapon`. Someone called afresh (`callFighter`) comes with
    * their own gear: what the last one left lying, or what the hero took, stays where it is (`gladiator:weapon:2`).
    */
-  private ownGearId(who: string, slot: 'weapon' | 'shield'): string {
+  private ownGearId(who: string, slot: 'weapon' | 'shield' | 'sidearm'): string {
     const n = this.freshGear[who] ?? 0;
     return n ? `${who}:${slot}:${n + 1}` : `${who}:${slot}`;
   }

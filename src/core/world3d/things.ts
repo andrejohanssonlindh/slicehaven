@@ -172,6 +172,11 @@ export interface ThingDef {
   foot?: Foot[] | ((p: Placed) => Shape[]);
   /** The eye cannot see through it. */
   blocksSight?: boolean;
+  /**
+   * Low enough to see and shoot over, solid enough to hide behind (plan B8d): added to the difficulty of a shot at
+   * someone standing just behind it (`core/world3d/cover.ts`). The book's parapet is 8; a bush 4.
+   */
+  cover?: number;
   /** The room things scattered by a map rule leave round it, metres (default 0.5). */
   keepClear?: number;
   /** What it gives off to the filament field, if anything. */
