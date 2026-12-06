@@ -31,7 +31,7 @@ describe('spike3d magic', () => {
       return t;
     })()`)) as { id: string; kind: string };
     expect(hearth).not.toBeNull();
-    expect(await w('w.acting.doerOf("witch").spells')).toEqual(['kindle', 'call-flame', 'quell-flame', 'fire-dart']);
+    expect(await w('w.acting.doerOf("witch").spells')).toEqual(['kindle', 'call-flame', 'quell-flame', 'fire-dart', 'fire-ward', 'searing-touch']);
     await w(`(sp.sheet.open(${JSON.stringify(hearth)}), 0)`);
     await page.click('#act .offers button.spell:has-text("Kindle the hearth")');
     await page.waitForFunction((h) => (window as unknown as { spike: { world: { lights: { fireLit(t: unknown): boolean } } } }).spike.world.lights.fireLit(h), hearth, { timeout: 20_000 });

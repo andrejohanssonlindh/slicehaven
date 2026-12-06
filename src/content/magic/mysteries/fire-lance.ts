@@ -6,7 +6,7 @@ const fireLance: MysteryDef = {
   name: 'The fire-lance',
   about: 'Fire flung to hurt.',
   aspect: 'pyro',
-  spells: ['fire-dart'],
+  spells: ['fire-dart', 'fire-ward', 'searing-touch'],
 };
 
 export default fireLance;

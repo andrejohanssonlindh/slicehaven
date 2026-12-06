@@ -34,7 +34,7 @@ export const SHORT: Record<string, string> = { dazed: 'dazed', back: 'knocked ba
 export const partName = (p: string): string => t(`fight.part.${p}`, PART[p] ?? p);
 
 const WHY: Record<ModWhy, string> = {
-  flow: 'the flow', hands: 'hands not free', aim: 'aimed', quick: 'quick strike', powerful: 'powerful strike', group: 'one blow at them all', outnumber: 'two against one', careful: 'careful defence', counter: 'counter', weak: 'too heavy for you',
+  flow: 'the flow', hands: 'hands not free', blessed: 'blessed', spell: 'a spell on them', aim: 'aimed', quick: 'quick strike', powerful: 'powerful strike', group: 'one blow at them all', outnumber: 'two against one', careful: 'careful defence', counter: 'counter', weak: 'too heavy for you',
   drew: 'picked up this round', flexible: 'their weapon bends round', fists: 'bare hands against a weapon', weakWeapon: 'weak weapon',
   load: 'armour’s load', shield: 'shield', pain: 'pain', ribs: 'broken ribs', grounded: 'on the ground (a broken leg)', blinded: 'blinded', eye: 'one eye',
   head: 'head wound', torso: 'body wound', leftArm: 'left arm wound', rightArm: 'right arm wound', leftLeg: 'left leg wound', rightLeg: 'right leg wound',
@@ -78,6 +78,8 @@ export function harmBits(i: Injuries, exact: boolean): string[] {
   if (i.bleed) bits.push(exact ? t('fight.bleed', 'bleeding {r} a round', { r: i.bleed.rate }) : t('fight.bleedw', 'bleeding'));
   if (i.infection) bits.push(exact ? t('fight.infection', 'infection {n}', { n: i.infection.level }) : t('fight.infectionw', 'infected'));
   for (const b of i.broken) bits.push(t('fight.brokenpart', 'broken {b}', { b }));
+  // What spells left on them (B9), with the time to go when exact.
+  for (const l of i.under ?? []) bits.push(exact ? t('fight.lasting', '{what} ({s} s)', { what: t(`lasting.${l.id}`, l.label), s: Math.ceil(l.left) }) : t(`lasting.${l.id}`, l.label));
   for (const s of i.short) bits.push(t(`fight.short.${s}`, SHORT[s]));
   return bits;
 }

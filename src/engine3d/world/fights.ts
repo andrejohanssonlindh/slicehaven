@@ -1,5 +1,5 @@
 import { PERSON_KINDS } from '../../content/people';
-import { type Injuries, grounded, recoverFatigue } from '../../core/damage';
+import { type Injuries, asleep, grounded, recoverFatigue, tickLasting } from '../../core/damage';
 import { REST_SPEED } from '../../core/difficulty';
 import type { PersonLevel } from '../../core/npcsheet';
 import { walkOn } from '../../core/world3d/behave';
@@ -160,7 +160,7 @@ export class Fights {
     // on a crutch, so they're never stuck before healing exists.)
     // (Knocked down in a fight, they lie there until the end of their next round, when they get up.)
     const down = (grounded(i) && (id !== 'hero' || this.fighting)) || (!!this.fighting && i.short.includes('fall'));
-    const lying = i.dead ? 'dead' : i.out || i.dying || down ? 'down' : null;
+    const lying = i.dead ? 'dead' : i.out || i.dying || down || asleep(i) ? 'down' : null;
     // Going down: they fall (in a fight), then lie still; already lying, they stay.
     const cur = figs.motions.get(id);
     if (lying && !figs.isLying(id)) {
@@ -194,7 +194,14 @@ export class Fights {
     const secs = this.restIn, w = this.w;
     this.restIn = 0;
     const minutes = w.dayMinutes > 0 ? (secs * 24) / w.dayMinutes : secs;
-    for (const [id, i] of Object.entries(w.hurt)) {
+    for (const [id, before] of Object.entries(w.hurt)) {
+      // (What spells left on them runs out with world time, B9; not during a fight, where rounds count it.)
+      const i = this.fighting?.has(id) ? before : tickLasting(before, minutes * 60);
+      if (i !== before) {
+        w.hurt[id] = i;
+        // (Slept off what a spell laid on them: up again.)
+        if (asleep(before) && !asleep(i) && !i.out && !i.dead && !grounded(i)) w.figures.motions.delete(id);
+      }
       if (i.dead || (i.fatigue <= 0 && !i.out)) continue;
       const per = this.restMinutes / (id === 'hero' && w.seated ? REST_SPEED : 1);
       const next = recoverFatigue(i, minutes, per);

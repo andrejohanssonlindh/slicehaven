@@ -1,4 +1,5 @@
-import { type Fighter, canAct, castWhy, castable, foesOf, meleeFoes } from '../../../core/combat';
+import { ADJACENT, WALK, type Fighter, type FightRules, canAct, castWhy, castable, foesOf, meleeFoes } from '../../../core/combat';
+import { type SpellBase, helps } from '../../../core/magic';
 import { type FightDoing, orderedFoe } from '../../../core/fightmind';
 
 /**
@@ -6,7 +7,17 @@ import { type FightDoing, orderedFoe } from '../../../core/fightmind';
  * in a fight, so the line can stand at the top of any style. They cast at a foe in their melee if they are in one,
  * else at the nearest foe in reach and in sight; never where the flow is dead.
  */
+/** How far a mender goes to someone who needs them, metres. */
+const MEND_REACH = 30;
 const far = (a: Fighter, b: Fighter) => Math.hypot(a.x - b.x, a.z - b.z);
+/**
+ * Worth trying: the flow lets them cast, and their dice come to at least the difficulty less one on average (about an
+ * even chance); a caster doesn't keep trying what blows up in their face.
+ */
+const worth = (me: Fighter, spell: SpellBase, rules: Pick<FightRules, 'flowFor'>): boolean => {
+  const why = castWhy(me, spell, rules);
+  return !!why && 3.5 * why.dice.n + why.dice.mod >= spell.difficulty - 1;
+};
 
 const doings: FightDoing[] = [
   {
@@ -21,8 +32,37 @@ const doings: FightDoing[] = [
       if (line.at === 'target' && !named) return null;
       const foes = named ? [named] : [...meleeFoes(fight, me), ...foesOf(fight, me).filter(canAct).sort((a, b) => far(me, a) - far(me, b))];
       for (const t of foes) {
-        const spell = castable(me, t, rules).find((id) => castWhy(me, rules.spells![id], rules));
+        const spell = castable(me, t, rules).find((id) => worth(me, rules.spells![id], rules));
         if (spell) return { cast: { spell, target: t.id } };
+      }
+      return null;
+    },
+  },
+  {
+    id: 'mend',
+    about: 'Cast a spell for a friend (themselves too) that would do something for them now: stanch bleeding, ease fatigue, ward them. With "urgent": true, only for one bleeding or dying. The worst off first; out of reach, they go to them (within 30 m, not out of a melee).',
+    keys: ['urgent'],
+    fills: 'main',
+    choose: (line, { fight, me, rules }) => {
+      if (!me.spells?.length || !rules?.spells) return null;
+      const friends = fight.fighters.filter((f) => f.side === me.side && !f.injuries.dead && !f.gone && (!line.urgent || !!f.injuries.bleed || f.injuries.dying))
+        .sort((a, b) => Number(b.injuries.dying) - Number(a.injuries.dying) || (b.injuries.bleed?.rate ?? 0) - (a.injuries.bleed?.rate ?? 0) || b.injuries.fatigue - a.injuries.fatigue);
+      for (const t of friends) {
+        const spell = (me.spells ?? []).find((id) => {
+          const sp = rules.spells![id];
+          return sp?.fight && (sp.fight.on === 'friend' || (sp.fight.on === 'self' && t.id === me.id)) && helps(sp.fight, t.injuries) && worth(me, sp, rules);
+        });
+        if (!spell) continue;
+        const reach = Math.max(ADJACENT, rules.spells![spell].fight!.reach);
+        const d = t.id === me.id ? 0 : far(me, t);
+        // In reach: cast, and stay by them (a touch needs them there when the spell comes, after the moves).
+        if (d <= reach && castable(me, t, rules).includes(spell)) return { cast: { spell, target: t.id }, move: { x: me.x, z: me.z } };
+        if (meleeFoes(fight, me).length || d > MEND_REACH) continue;
+        // A walk away: go to them and cast; further, run to them (the cast next round).
+        const k = (d - reach * 0.6) / d;
+        const to = { x: me.x + (t.x - me.x) * k, z: me.z + (t.z - me.z) * k };
+        if (d - reach <= WALK) return { cast: { spell, target: t.id }, move: to };
+        return { move: { ...to, run: true } };
       }
       return null;
     },

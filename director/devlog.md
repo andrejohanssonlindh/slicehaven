@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Spells beyond fire (B9, third slice)
+
+- **Nine aspects can be cast now**, a mystery of three spells each: healing (stanch blood, ease the fever, second wind), sleep and calm, dazzle and flash, frost, stone skin and thrown stones, gusts and lightning, rot and dread, water. 30 spells in all. The list is in [magic](design/magic.md).
+- **Lasting conditions:** asleep, afraid, numb, warded, stone skin. Each lasts its seconds, in a fight and out of it, and the *You* sheet shows how long is left.
+- **Casting on friends:** helping spells have a button for you and for each friend in reach. Casters on the map go to whoever is bleeding and stanch them first.
+- **The Reeve's men have a healer** on the field.
+- Casters no longer keep trying spells they have little chance at.
+- **Try it:** in the creator, take a mystic aspect and pick one of the new mysteries. Or in a fight, from the console: `spike.hero.mysteries = ['winters-bite']` and give `Kryotropi` dice, then fight the gladiator.
+
 ## 2026-12-06 — Leading your side (B8f)
 
 - **A new Allies tab** in a battle you joined. Each one on your side is on **Own lead** (their own way), **Orders** (they follow yours) or **Steer** (you pick their moves).

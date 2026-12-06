@@ -216,7 +216,9 @@ export type Outcome =
   /** The doer puts what they hold away on them (their own gear: at the belt, on the back). */
   | { stow: true }
   /** The doer feels the flow of an aspect round them (plan B9). */
-  | { sense: AspectId };
+  | { sense: AspectId }
+  /** A spell cast on oneself out of a fight (B9): its person-part (`SpellBase.fight`) happens to the doer. */
+  | { onSelf: string };
 
 /** A roll to resolve an action: the doer's best of these skills, against a difficulty. */
 export interface ActRoll {
@@ -269,14 +271,15 @@ export interface VerbDef {
  * and does, as a verb would. Cast with the aspect's skill plus the flow; a failed cast dissipates.
  */
 export interface SpellDef extends SpellBase {
-  on: VerbDef['on'];
+  /** What it is cast on out of a fight (a thing, or `here`: oneself); left out, it is only for people in a fight. */
+  on?: VerbDef['on'];
   gates?: GateUse[];
   reach?: number;
   takes?: number;
   noise?: { loud: number; kind: string };
   /** Wet hinders it by a die (fire). */
   wet?: true;
-  success: Outcome[];
+  success?: Outcome[];
 }
 
 /** One thing that can be tried, as offered. */
@@ -327,7 +330,8 @@ export type ActEvent =
   /** A failed cast discharged on the caster (plan B9): what the world must do to them (fatigue, effects, a blaze round them). */
   | { kind: 'dissipate'; at: Spot; aspect: AspectId; d: Dissipation }
   /** The doer feels an aspect's flow (plan B9): the world shows it round them for a while, longer the better they did. */
-  | { kind: 'sense'; aspect: AspectId; advantages: number };
+  | { kind: 'sense'; aspect: AspectId; advantages: number }
+  | { kind: 'onSelf'; spell: string; advantages: number };
 
 export interface ActResult {
   /** It was tried (false: a requirement said no, and `reason` says why). */
@@ -414,7 +418,7 @@ export function offers(target: ActTarget | null, at: Spot, doer: Doer, world: Ac
   // The spells the doer knows that fit here (plan B9).
   for (const id of doer.spells ?? []) {
     const sp = lib.spells?.[id];
-    if (!sp) continue;
+    if (!sp?.on) continue;
     const v = spellVerb(sp);
     if (t ? !verbFits(v, t) : v.on !== 'here') continue;
     if (runGates(v, target, at, doer, world, lib).hidden) continue;
@@ -426,9 +430,9 @@ export function offers(target: ActTarget | null, at: Spot, doer: Doer, world: Ac
 /** A spell as a verb: the aspect's skill against its difficulty, with the flow; a failure dissipates (in `perform`). */
 export function spellVerb(sp: SpellDef): VerbDef {
   return {
-    id: `spell-${sp.id}`, label: sp.label, on: sp.on, gates: sp.gates, takes: sp.takes, noise: sp.noise, reach: sp.reach,
+    id: `spell-${sp.id}`, label: sp.label, on: sp.on ?? 'here', gates: sp.gates, takes: sp.takes, noise: sp.noise, reach: sp.reach,
     roll: { skills: [sp.skill], difficulty: sp.difficulty, flow: sp.aspect, ...(sp.wet ? { wet: true as const } : {}) },
-    success: sp.success,
+    success: sp.success ?? [],
   };
 }
 
@@ -509,6 +513,7 @@ function apply(outs: readonly Outcome[], target: ActTarget | null, at: Spot, nam
       events.push({ kind: 'choose', what: o.choose, target });
     } else if ('stow' in o) events.push({ kind: 'stow' });
     else if ('sense' in o) events.push({ kind: 'sense', aspect: o.sense, advantages: 0 });
+    else if ('onSelf' in o) events.push({ kind: 'onSelf', spell: o.onSelf, advantages: 0 });
   }
 }
 
@@ -542,7 +547,7 @@ export function perform(offer: string, target: ActTarget | null, at: Spot, doer:
   if (from === 'verb') v = lib.verbs[id];
   else if (from === 'spell') {
     const sp = lib.spells?.[id];
-    if (sp && doer.spells?.includes(id)) v = spellVerb(sp);
+    if (sp?.on && doer.spells?.includes(id)) v = spellVerb(sp);
   } else if (from === 'study') {
     const s = target ? world.leadStudy?.(target) : null;
     if (s && s.lead === id && target && bestSkill(doer, s.study.skills)) v = studyVerb(s.lead, s.study, target.kind);
@@ -605,7 +610,7 @@ export function perform(offer: string, target: ActTarget | null, at: Spot, doer:
   }
   apply(success ? v.success : v.failure ?? [], target, at, name, world, events);
   // Felt better, seen longer (Sensing).
-  for (const e of events) if (e.kind === 'sense') e.advantages = roll?.advantages ?? 0;
+  for (const e of events) if (e.kind === 'sense' || e.kind === 'onSelf') e.advantages = roll?.advantages ?? 0;
   // A failed cast discharges on the caster (plan B9): from the flow, less a Harmonizing roll, read off the table.
   if (v.roll?.flow && !success && roll && lib.dissipation) {
     const d = dissipate(level, doer.dice('Harmonisera'), lib.dissipation, world.rng);
@@ -625,7 +630,7 @@ export function perform(offer: string, target: ActTarget | null, at: Spot, doer:
 export function libraryProblems(lib: ActionLibrary, things: Things): string[] {
   const out: string[] = [];
   // (Spells are checked as the verbs they are cast as.)
-  for (const v of [...Object.values(lib.verbs), ...Object.values(lib.spells ?? {}).map(spellVerb)]) {
+  for (const v of [...Object.values(lib.verbs), ...Object.values(lib.spells ?? {}).filter((s) => s.on).map(spellVerb)]) {
     if (v.on !== 'here' && v.on.kind && !things.has(v.on.kind)) out.push(`verb ${v.id}: no kind of thing called ${v.on.kind}`);
     if (v.on !== 'here' && !v.on.kind && !v.on.has) out.push(`verb ${v.id}: say what it is for (a kind, or a property the kind has)`);
     for (const use of v.gates ?? []) {

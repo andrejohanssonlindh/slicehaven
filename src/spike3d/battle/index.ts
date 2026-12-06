@@ -15,7 +15,8 @@ import type { SpikeWorld } from '../../engine3d/world';
 import type { BattleSide } from '../../engine3d/world/battles';
 import { t } from '../../i18n';
 import { groundNear, personFighter } from '../fight/fighters';
-import { hitWord } from '../fight/words';
+import { hitWord, spellNotes } from '../fight/words';
+import { ASPECTS } from '../../core/filaments';
 
 /**
  * A battle on the page (plan B8c): two bands (or more) fight while the hero looks on. The world noticed it
@@ -281,16 +282,27 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
       log(t('battle.castfails', '{who} tries {spell}, and the flow breaks loose on them.', { who: Name(l.who), spell: name }), 'info');
       return;
     }
+    const sp = SPELLS[l.spell];
     const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
-    if (!l.hit && l.defend) setTimeout(() => w.figures.play(l.target, 'dodge'), 120 / speed);
-    if (from && to) await w.missiles.fly(from, to, 'fire', speed * 1.4, false);
+    if (!l.hit && l.defend && !l.resist) setTimeout(() => w.figures.play(l.target, 'dodge'), 120 / speed);
+    const tint = ASPECTS.find((a) => a.id === sp?.aspect)?.color;
+    if (from && to && l.target !== l.who && (sp?.fight?.reach ?? 0) > 2) await w.missiles.fly(from, to, sp?.aspect === 'pyro' ? 'fire' : 'spell', speed * 1.4, false, tint);
     if (!l.hit) {
-      float(l.target, t('battle.miss.dodge', 'dodged'), 'miss');
-      log(t('battle.castmiss', '{who} flings {spell} at {target}: dodged.', { who: Name(l.who), spell: name, target: Name(l.target) }));
+      const how = l.resist ? t('battle.resisted', 'resisted') : t('battle.miss.dodge', 'dodged');
+      float(l.target, how, 'miss');
+      log(t('battle.castmiss2', '{who} casts {spell} at {target}: {how}.', { who: Name(l.who), spell: name, target: Name(l.target), how }));
       return;
     }
+    if (l.pushed) w.fights.moveFighter(l.target, l.pushed.x, l.pushed.z);
+    const notes = spellNotes(l.notes, true);
     const r = l.result;
-    if (!r) return;
+    if (!r) {
+      w.fights.setInjuries(l.target, fight!.fighters.find((f) => f.id === l.target)?.injuries ?? w.fights.injuriesOf(l.target)!);
+      if (notes.length) float(l.target, notes[0], sp?.fight?.on === 'foe' ? 'hit' : 'miss');
+      const on = l.target === l.who ? t('battle.onself', 'themselves') : Name(l.target);
+      log(t('battle.castdid', '{who} casts {spell} on {target}: {what}.', { who: Name(l.who), spell: name, target: on, what: notes.join(', ') || t('fight.castdone', 'it takes') }), 'good');
+      return;
+    }
     w.fights.setInjuries(l.target, r.after);
     if (!r.after.out && !r.after.dead && !r.after.short.includes('fall') && r.net > 0) w.figures.play(l.target, r.serious || r.fatigue >= 3 ? 'stagger' : 'flinch');
     const word = hitWord(r, 'burn');

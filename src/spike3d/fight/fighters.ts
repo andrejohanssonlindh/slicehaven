@@ -10,7 +10,8 @@ import { MYSTERIES, SPELLS } from '../../content/magic';
 import { spellsOf } from '../../core/magic';
 
 /** The mystic pools a cast reads (plan B9): the aspects with spells, and Harmonizing. */
-const MAGIC_IDS = ['Pyrotropi', 'Harmonisera'];
+/** What casting and resisting spells rolls (B9): every aspect's skill, Harmonizing, and the attributes a spell is resisted with. */
+const MAGIC_IDS = [...new Set(Object.values(SPELLS).map((s) => s.skill)), 'Harmonisera', 'attr:Självkontroll', 'attr:Vaksamhet'];
 
 /**
  * Building the fighters a fight starts with, from the world and the sheets (plan B8a): the hero as they stand, someone

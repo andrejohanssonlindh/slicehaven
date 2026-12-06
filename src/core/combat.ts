@@ -2,12 +2,12 @@ import type { Dice } from './chargen/tables';
 import { modify } from './checks';
 import {
   type BodyPart, type DamageType, type FatigueWhy, type HitResult, type Injuries, type PenaltyWhy, type PhaseEnd, type RollUse, type WoundTableDef,
-  addFatigue, applyEffects, endOfPhase, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
+  addFatigue, applyEffects, asleep, endOfPhase, lastingArmour, lastingBonus, tickLasting, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
 } from './damage';
 import { type Roll, advantages, rollDie, rollOpen, rollTable, rollTest } from './dice';
 import { type Band, type CoverWhy, type LineOf, type ShotNeed, BAND_DIFFICULTY, COVER, WIND_DIFFICULTY, bandOf, rangedType, reachOf, withinReach } from './ranged';
 import type { Rng } from './rng';
-import { type Dissipation, type DissipationTable, type SpellBase, dissipate, flowDice } from './magic';
+import { type Dissipation, type DissipationTable, type PersonSpell, type SpellBase, type SpellEffect, type SpellNote, applySpell, dissipate, flowDice } from './magic';
 
 /**
  * Combat (plan B8a): a fight in rounds, pure rules. The ruleset's melee in our words is
@@ -407,7 +407,13 @@ export type LogLine =
      */
     k: 'cast'; who: string; target: string; spell: string; roll: Roll; rollWhy: PoolWhy; difficulty: number; ok: boolean;
     dissipation?: Dissipation; how: Defence; defend: Roll | null; defendWhy?: PoolWhy; hit: boolean; advantages: number;
+    /** Resisted with this pool (a skill or attribute), not dodged. */
+    resist?: string;
     whereRoll?: Roll; part?: BodyPart; result?: HitResult; type?: DamageType;
+    /** Thrown back to here. */
+    pushed?: { x: number; z: number };
+    /** What its other effects did (stanched, rested, a lasting condition…). */
+    notes?: SpellNote[];
     damage?: { weapon: Dice; tactic: number; extra: Dice; armour: number };
   }
   | { k: 'aim'; who: string }
@@ -468,7 +474,7 @@ export function startFight(fighters: Fighter[]): Fight {
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Still able to act: not knocked out, dying, dead, gone or yielded. */
-export const canAct = (f: Fighter): boolean => !f.injuries.out && !f.injuries.dead && !f.injuries.dying && !f.gone && !f.yielded;
+export const canAct = (f: Fighter): boolean => !f.injuries.out && !f.injuries.dead && !f.injuries.dying && !f.gone && !f.yielded && !asleep(f.injuries);
 
 /** Their foes still in the fight (the dead, the gone and those who yielded left out). */
 export const foesOf = (fight: Fight, f: Fighter) => fight.fighters.filter((o) => o.side !== f.side && !o.gone && !o.injuries.dead && !o.yielded);
@@ -522,7 +528,7 @@ const armsOf = (w: WeaponStats): ('left' | 'right')[] => (w.hands === 2 ? ['left
 const plus = (d: Dice, n: number): Dice => (n === 0 ? d : modify(d, n));
 
 /** Why a change of dice: a tactic, the weapon, picking up, armour's load, or an injury (`PenaltyWhy`). */
-export type ModWhy = 'flow' | 'hands' | 'aim' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
+export type ModWhy = 'flow' | 'hands' | 'blessed' | 'aim' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
 
 /** A pool and where it came from: the skill (and its dice, or untrained), then every change in whole dice. */
 export interface PoolWhy {
@@ -542,6 +548,8 @@ function poolWhy(f: Fighter, skill: string, mods: PoolWhy['mods'], use: RollUse,
   const all = mods.filter((m) => m.n || (m.dice && (m.dice.n || m.dice.mod)));
   if (add) all.unshift({ why: 'shield', n: add.n, dice: add });
   for (const p of penaltyParts(f.injuries, use)) all.push({ why: p.why, n: -p.n });
+  const blessed = lastingBonus(f.injuries, use);
+  if (blessed) all.push({ why: 'blessed', n: blessed });
   const start = all.filter((m) => m.dice).reduce((d, m) => ({ n: d.n + m.dice!.n, mod: d.mod + m.dice!.mod }), base);
   const change = all.filter((m) => !m.dice).reduce((s, m) => s + m.n, 0);
   return { skill, base, untrained, mods: all, dice: plus(start, change) };
@@ -613,7 +621,7 @@ export function attackTactics(f: Fighter, foes = 1): AttackTactic[] {
 /** Worn armour on a part against a type, unless torn off there; base armour always. Brawl counts as crush. */
 function armourAgainst(f: Fighter, part: BodyPart, type: DamageType, piercing: number): number {
   const worn = f.injuries.armourOff.includes(part) ? 0 : type === 'cut' ? f.armour.cut : type === 'thrust' ? f.armour.thrust : type === 'crush' || type === 'brawl' ? f.armour.crush : 0;
-  return Math.max(0, f.baseArmour + worn - piercing);
+  return Math.max(0, f.baseArmour + worn + lastingArmour(f.injuries, type) - piercing);
 }
 
 /** Does the damage come in the weapon's type? Piercing X only against its own type ("Genomslag S5" pierces thrust). */
@@ -693,6 +701,7 @@ const MOVE_STEPS = 24;
 function moveAll(fight: Fight, wants: { f: Fighter; to: { x: number; z: number }; run: boolean }[], rules: FightRules, rng: Rng, log: LogLine[]): void {
   const movers = wants.flatMap(({ f, to, run }) => {
     if (f.injuries.short.includes('fall') || grounded(f.injuries)) return []; // down: can't move until up; a broken leg: not at all
+    if (dist(f, to) < 0.05) return []; // (staying put on purpose: no walk to tell)
     let roll: Roll | undefined;
     let reach = WALK;
     if (run) {
@@ -1001,11 +1010,18 @@ function fightSpell(f: Fighter, id: string, rules: Pick<FightRules, 'spells'>): 
   return s?.fight && f.spells?.includes(id) && (f.pools[s.skill]?.n ?? 0) > 0 ? (s as SpellBase & { fight: NonNullable<SpellBase['fight']> }) : null;
 }
 
-/** The spells they could cast at someone now: known, in reach, in sight. */
+/**
+ * The spells they could cast on someone now: known, the right one for it (a foe, a friend, themselves), in reach (a
+ * touch: within reach of a blade) and in sight.
+ */
 export function castable(f: Fighter, t: Fighter, rules: Pick<FightRules, 'spells' | 'lineOf'>): string[] {
   return (f.spells ?? []).filter((id) => {
     const s = fightSpell(f, id, rules);
-    return !!s && dist(f, t) <= s.fight.reach && (!rules.lineOf || rules.lineOf(f, t) !== null);
+    if (!s) return false;
+    const on = s.fight.on;
+    if (on === 'self' ? t.id !== f.id : on === 'foe' ? t.side === f.side : t.side !== f.side) return false;
+    if (t.id === f.id) return true;
+    return dist(f, t) <= Math.max(ADJACENT, s.fight.reach) && (!rules.lineOf || rules.lineOf(f, t) !== null);
   });
 }
 
@@ -1020,8 +1036,12 @@ export function castWhy(f: Fighter, spell: SpellBase, rules: Pick<FightRules, 'f
   return poolWhy(f, spell.skill, [{ why: 'flow', n: flow }, { why: 'hands', n: f.weapon || f.shield ? -1 : 0 }], { kind: 'mystic' });
 }
 
-/** One cast: the roll; failed, a dissipation on the caster; done, the target dodges against its result, and a hit lands. */
-function castAt(fight: Fight, f: Fighter, t: Fighter, spell: SpellBase & { fight: NonNullable<SpellBase['fight']> }, rules: FightRules, rng: Rng, log: LogLine[]): void {
+/**
+ * One cast: the roll; failed, a dissipation on the caster; done, a foe may resist (a dodge, or a roll of their own,
+ * against the cast's result), and then the spell does what it does: harm through the wound tables, a push, and the rest
+ * (`applySpell`: stanching, rest, after-effects, a lasting condition).
+ */
+function castAt(fight: Fight, f: Fighter, t: Fighter, spell: SpellBase & { fight: PersonSpell }, rules: FightRules, rng: Rng, log: LogLine[]): void {
   const why = castWhy(f, spell, rules);
   if (!why) return;
   const roll = rollOpen(why.dice, rng, 'Cast');
@@ -1037,28 +1057,48 @@ function castAt(fight: Fight, f: Fighter, t: Fighter, spell: SpellBase & { fight
     log.push({ ...base, ...(d ? { dissipation: d } : {}), how: 'none', defend: null, hit: false, advantages: 0 });
     return;
   }
-  // The only defence is what the spell forces: a dodge, against the cast's result (outside their phase, +1 fatigue).
-  const dp = spell.fight.dodge && canAct(t) ? shotDefence({ ...t, shield: null }, 'dodge') : null;
-  const def = dp ? rollOpen(dp.dice, rng, 'Defence') : null;
-  if (def) tire(t, 1, 'outside');
+  // A foe's only defence is what the spell allows: a dodge (outside their phase, +1 fatigue), or resisting it.
+  const resist = spell.fight.on === 'foe' && canAct(t) ? spell.fight.resist : undefined;
+  const dodge = resist === 'dodge' ? shotDefence({ ...t, shield: null }, 'dodge') : null;
+  const dp = dodge ? { why: dodge.why, dice: dodge.dice } : resist ? (() => { const w = poolWhy(t, resist, [], resist.startsWith('attr:') ? { kind: 'attr', attr: resist.slice(5) } : { kind: 'other' }); return { why: w, dice: w.dice }; })() : null;
+  const def = dp ? rollOpen(dp.dice, rng, dodge ? 'Defence' : 'Resist') : null;
+  if (def && resist === 'dodge') tire(t, 1, 'outside');
   const hit = !def || roll.total >= def.total;
   const adv = hit ? advantages(roll.total - Math.max(spell.difficulty, def?.total ?? 0)) : 0;
-  const line: Extract<LogLine, { k: 'cast' }> = { ...base, how: def ? 'dodge' : 'none', defend: def, ...(def ? { defendWhy: dp!.why } : {}), hit, advantages: adv };
+  const line: Extract<LogLine, { k: 'cast' }> = { ...base, how: resist === 'dodge' && def ? 'dodge' : 'none', defend: def, ...(dp ? { defendWhy: dp.why } : {}), ...(resist && resist !== 'dodge' ? { resist } : {}), hit, advantages: adv };
   if (!hit) {
     log.push(line);
     return;
   }
-  // A hit: the spell's damage, +1D6 for each advantage; worn armour as the type allows.
-  const dice = { n: spell.fight.damage, mod: 0 }, extra = { n: adv, mod: 0 };
-  const whereRoll = rollTable(10, rng, 'Where');
-  const part = hitPart(whereRoll.total);
-  const type = spell.fight.type;
-  const armour = armourAgainst(t, part, type, 0);
-  const result = rollHit({ type, damage: dice, extra, part, armour, ...(spell.fight.burn ? { burn: spell.fight.burn } : {}), vitality: pool(t, 'attr:Livskraft'), victim: t.injuries }, rules.tables, rng);
-  t.injuries = result.after;
-  Object.assign(line, { part, result, type, whereRoll, damage: { weapon: dice, tactic: 0, extra, armour } });
+  // Harm: the spell's dice, +1D6 for each advantage; worn armour as the type allows.
+  const harm = spell.fight.does.find((e): e is Extract<SpellEffect, { k: 'harm' }> => e.k === 'harm');
+  if (harm) {
+    const dice = { n: harm.dice, mod: 0 }, extra = { n: adv, mod: 0 };
+    const whereRoll = rollTable(10, rng, 'Where');
+    const part = hitPart(whereRoll.total);
+    const armour = armourAgainst(t, part, harm.type, 0);
+    const result = rollHit({ type: harm.type, damage: dice, extra, part, armour, ...(harm.burn ? { burn: harm.burn } : {}), vitality: pool(t, 'attr:Livskraft'), victim: t.injuries }, rules.tables, rng);
+    t.injuries = result.after;
+    Object.assign(line, { part, result, type: harm.type, whereRoll, damage: { weapon: dice, tactic: 0, extra, armour } });
+  }
+  // A push: straight back from the caster (out of any sub-fight they were in).
+  const push = spell.fight.does.find((e): e is Extract<SpellEffect, { k: 'push' }> => e.k === 'push');
+  if (push && t.id !== f.id && !t.injuries.dead) {
+    const d = Math.max(0.1, dist(f, t)), m = push.m + adv;
+    t.x += ((t.x - f.x) / d) * m;
+    t.z += ((t.z - f.z) / d) * m;
+    for (const mel of fight.melees) mel.ids = mel.ids.filter((id) => id !== t.id);
+    fight.melees = fight.melees.filter((mel) => new Set(mel.ids.map((id) => byId(fight, id)?.side)).size >= 2);
+    line.pushed = { x: t.x, z: t.z };
+  }
+  const rest = spell.fight.does.filter((e) => e.k !== 'harm' && e.k !== 'push');
+  if (rest.length && !t.injuries.dead) {
+    const r = applySpell(t.injuries, rest, adv, rng);
+    t.injuries = r.after;
+    line.notes = r.notes;
+  }
   log.push(line);
-  if (result.after.dead) dropFrom(fight, t, [undefined], rng, log);
+  if (t.injuries.dead) dropFrom(fight, t, [undefined], rng, log);
 }
 
 /** The mystic phase (the book's third, after the melee): everyone who chose to cast and can, quickest first. Returns who cast. */
@@ -1071,7 +1111,8 @@ function mysticPhase(fight: Fight, choices: Record<string, Choice>, busy: Set<st
     const c = choices[f.id].cast!;
     const t = byId(fight, c.target);
     const s = fightSpell(f, c.spell, rules);
-    if (!t || !s || !canAct(t) || t.side === f.side || !castable(f, t, rules).includes(c.spell)) continue;
+    // (A friend may be down: stanching a dying friend is what it is for. A foe must still be up.)
+    if (!t || !s || t.injuries.dead || t.gone || (t.side !== f.side && !canAct(t)) || !castable(f, t, rules).includes(c.spell)) continue;
     castAt(fight, f, t, s, rules, rng, log);
   }
 }
@@ -1370,7 +1411,8 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
     if (f.injuries.dead || f.gone) continue;
     const end = endOfPhase(f.injuries, pool(f, 'attr:Livskraft'), rng);
     const short = end.injuries.short.slice(shortBefore.get(f.id) ?? 0);
-    f.injuries = { ...end.injuries, short, blinded: false };
+    // (Lasting conditions run down by a round's seconds.)
+    f.injuries = tickLasting({ ...end.injuries, short, blinded: false }, ROUND_SECONDS);
     if (end.rolls.length || end.notes.length) log.push({ k: 'end', who: f.id, end });
     // Knocked down (p. 112): down, −1D6 and no moving until the end of their next active phase; then they are up.
     if (end.injuries.short.includes('fall') && !short.includes('fall') && canAct(f)) log.push({ k: 'rise', who: f.id });

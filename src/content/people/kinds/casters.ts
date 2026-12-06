@@ -16,6 +16,11 @@ const kinds: PersonKindDef[] = [
     // (Nothing in her hands: anything held hinders a cast.)
     sheet: { skills: { Pyrotropi: 'main', Förnimma: 'side', Harmonisera: 'side' }, mysteries: ['fire-lance'], gear: { weapon: [''], sidearm: [], armour: ['Mjukt läder'] } },
   },
+  {
+    id: 'reeve-healer', is: ['job-guard'], about: 'A healer who marches with the Reeve’s men: stanches wounds, hardens skin to stone, and keeps out of the press.',
+    look: { style: 'hood', head: 'brown', garment: 'robe', top: 'moss', legs: 'brown', sleeves: 'long' },
+    sheet: { skills: { Biotropi: 'main', Geotropi: 'side', Förnimma: 'side', Harmonisera: 'side' }, mysteries: ['mending-hand', 'mountain-skin'], gear: { weapon: [''], sidearm: [], armour: ['Mjukt läder'] } },
+  },
 ];
 
 export default kinds;

@@ -96,7 +96,7 @@ describe('magic in a fight', () => {
   });
 
   it('the fire dart is a spell out of a fight too (in the world it sets a thing alight)', () => {
-    expect(SPELLS['fire-dart'].fight).toMatchObject({ reach: 25, damage: 3, type: 'burn', burn: 'fire', dodge: true });
+    expect(SPELLS['fire-dart'].fight).toMatchObject({ on: 'foe', reach: 25, resist: 'dodge', does: [{ k: 'harm', dice: 3, type: 'burn', burn: 'fire' }] });
     void weaponFromRow;
   });
 });

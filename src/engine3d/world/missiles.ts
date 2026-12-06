@@ -16,8 +16,16 @@ const STUCK = 30;
 const LOOSE_AT = 1.4;
 const RISE = 0.05;
 
-/** `fire`: a dart of flame (a spell, B9): a glowing core in a halo, flying straight. */
-export type MissileKind = 'arrow' | 'bolt' | 'thrown' | 'fire';
+/** `fire`: a dart of flame (a spell, B9): a glowing core in a halo, flying straight. `spell`: the same in the aspect's colour. */
+export type MissileKind = 'arrow' | 'bolt' | 'thrown' | 'fire' | 'spell';
+
+/** Halos for spells, by colour (made once each). */
+const HALOS = new Map<string, THREE.MeshBasicMaterial>();
+const haloOf = (color: string) => {
+  let m = HALOS.get(color);
+  if (!m) HALOS.set(color, (m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.65, depthWrite: false })));
+  return m;
+};
 
 interface Flight {
   mesh: THREE.Object3D;
@@ -37,11 +45,11 @@ const FLETCH = new THREE.MeshBasicMaterial({ color: 0xd8d0c0 });
 const FLAME_CORE = new THREE.MeshBasicMaterial({ color: 0xfff0a0 });
 const FLAME_HALO = new THREE.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.6, depthWrite: false });
 
-function arrowMesh(kind: MissileKind): THREE.Object3D {
+function arrowMesh(kind: MissileKind, tint?: string): THREE.Object3D {
   const g = new THREE.Group();
-  if (kind === 'fire') {
+  if (kind === 'fire' || kind === 'spell') {
     g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.22), FLAME_CORE));
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.4), FLAME_HALO));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.4), kind === 'spell' && tint ? haloOf(tint) : FLAME_HALO));
     return g;
   }
   const len = kind === 'bolt' ? 0.4 : kind === 'thrown' ? 0.5 : 0.75;
@@ -66,15 +74,15 @@ export class Missiles {
   }
 
   /** Something flies from `a` to `b` (ground spots); resolves when it lands. `stick`: an arrow left standing in the ground there. */
-  fly(a: { x: number; z: number }, b: { x: number; z: number }, kind: MissileKind, speed = 1, stick = false): Promise<void> {
+  fly(a: { x: number; z: number }, b: { x: number; z: number }, kind: MissileKind, speed = 1, stick = false, tint?: string): Promise<void> {
     const h = (x: number, z: number) => this.w.store.heightAt(x, z);
     const from = new THREE.Vector3(a.x, h(a.x, a.z) + LOOSE_AT, a.z);
     const to = new THREE.Vector3(b.x, h(b.x, b.z) + (stick ? 0.15 : 1.1), b.z);
     const d = from.distanceTo(to);
-    const mesh = arrowMesh(kind);
+    const mesh = arrowMesh(kind, tint);
     this.group.add(mesh);
     return new Promise((done) => {
-      this.flying.push({ mesh, from, to, t: 0, seconds: Math.max(SHORTEST, d / PACE) / speed, arc: kind === 'fire' ? 0 : d * RISE, spin: kind === 'thrown', done, stick });
+      this.flying.push({ mesh, from, to, t: 0, seconds: Math.max(SHORTEST, d / PACE) / speed, arc: kind === 'fire' || kind === 'spell' ? 0 : d * RISE, spin: kind === 'thrown', done, stick });
       this.place(this.flying[this.flying.length - 1]);
     });
   }

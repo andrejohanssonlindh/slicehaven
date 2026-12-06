@@ -1,3 +1,4 @@
+import type { SpellNote } from '../../core/magic';
 import { diceText } from '../../core/chargen/tables';
 import { type AttackTactic, type Choice, type DefenceTactic, roleOf } from '../../core/combat';
 import type { DamageType, HitResult } from '../../core/damage';
@@ -79,3 +80,22 @@ export function intentOf(ctx: FightCtx, id: string, c: Choice): string {
 export const BANDS: Record<string, string> = { adjacent: 'adjacent', short: 'short range', medium: 'medium range', long: 'long range', veryLong: 'very long range' };
 /** What makes a shot harder, in words. */
 export const COVERS: Record<string, string> = { melee: 'in a melee', running: 'running', cover: 'behind cover', shield: 'their shield', wind: 'wind', size: 'size' };
+
+/** What a spell's other effects did, as words: "the bleeding stops", "asleep (60 s)"… (B9). */
+export function spellNotes(notes: readonly SpellNote[] | undefined, exact: boolean): string[] {
+  return (notes ?? []).flatMap((n) => {
+    switch (n.k) {
+      case 'stanched': return [t('spell.note.stanched', 'the bleeding stops')];
+      case 'cured': return [t('spell.note.cured', 'the fever eases')];
+      case 'healed': return [t('spell.note.healed', 'the infection is gone')];
+      case 'doused': return [t('spell.note.doused', 'the flames on them go out')];
+      case 'rested': return [exact ? t('spell.note.rested', '{n} fatigue lifts', { n: n.n }) : t('spell.note.restedw', 'strength comes back')];
+      case 'lasting': return [exact ? t('spell.note.lasting', '{what} ({s} s)', { what: t(`lasting.${n.id}`, n.label), s: n.seconds }) : t(`lasting.${n.id}`, n.label)];
+      case 'after': return n.effects.map((e) => t(`spell.after.${e.k}`, AFTER[e.k] ?? e.k));
+      case 'nothing': return [t('spell.note.nothing', 'nothing it can mend')];
+      default: return [];
+    }
+  });
+}
+
+const AFTER: Record<string, string> = { dazed: 'dazed', fall: 'knocked down', back: 'knocked back', drop: 'drops what they hold', blinded: 'blinded', pain: 'in pain' };

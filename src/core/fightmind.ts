@@ -169,6 +169,8 @@ export function chooseFor(fight: Fight, id: string, style: Style, lib: FightLibr
     if (!got) continue;
     Object.assign(c, got);
     taken.add(d.fills);
+    // (A choice that brings its own step, a caster going to a friend's side, has taken the side action too.)
+    if (got.move && d.fills !== 'side') taken.add('side');
   }
   return c;
 }

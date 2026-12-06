@@ -14,7 +14,7 @@ const fireDart: SpellDef = {
   aspect: 'pyro',
   skill: 'Pyrotropi',
   difficulty: DIFFICULTY.tricky,
-  fight: { reach: 25, damage: 3, type: 'burn', burn: 'fire', dodge: true },
+  fight: { on: 'foe', reach: 25, resist: 'dodge', does: [{ k: 'harm', dice: 3, type: 'burn', burn: 'fire' }] },
   on: { has: 'material' },
   reach: 25,
   gates: [{ gate: 'reshaped' }, { gate: 'state', key: 'burning', is: 0 }, { gate: 'state', key: 'burnt', is: false }, { gate: 'in-sight' }, { gate: 'owner', act: 'harm' }],

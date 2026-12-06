@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BEHAVIOURS } from '../../content/behaviours';
-import { grounded } from '../../core/damage';
+import { asleep, grounded } from '../../core/damage';
 import { type Clock, fadeAnswer, newMind, stepMind } from '../../core/world3d/behave';
 import type { CastMember, MapEvent } from '../../core/world3d/mapgen';
 import type { Place } from '../../core/world3d/behave';
@@ -158,7 +158,7 @@ export class Schedule {
       fadeAnswer(c.mind, dt);
       // Someone the hero is talking to stands and faces them; their day waits until the talk ends.
       const hurt = w.hurt[c.who.id];
-      const pose = fights.inFight || hurt?.out || hurt?.dead || (hurt && grounded(hurt))
+      const pose = fights.inFight || hurt?.out || hurt?.dead || (hurt && (grounded(hurt) || asleep(hurt)))
         ? fights.step(c, dt)
         : c.who.id === w.talking.talkingWith
           ? { dx: w.hero.x - a.x, dz: w.hero.z - a.z, moving: false }
@@ -177,7 +177,7 @@ export class Schedule {
       const s = c.mind.senses, heard = lastHeard(s, 'any');
       const near = shown || Math.hypot(a.x - w.hero.x, a.z - w.hero.z) <= MARK_REACH;
       // (The senseless don't look any more, so what they last saw would hang on: no mark over them, and they see nothing.)
-      const senseless = !!hurt && (hurt.out || hurt.dead || hurt.dying);
+      const senseless = !!hurt && (hurt.out || hurt.dead || hurt.dying || asleep(hurt));
       if (senseless) s.sees = [];
       const mark = !w.senses.showSenses || !near || senseless ? null : s.sees.includes('hero') ? this.markMats.eye : heard && heard.left > HEARD_SHOWN ? this.markMats.heard : null;
       c.mark.visible = mark !== null;

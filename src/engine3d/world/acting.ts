@@ -12,8 +12,8 @@ import { HOLLOW_DEPTH, hollowAt, lakeDist } from '../../core/world3d/terrain';
 import { type WaterKind, isWater } from '../../core/world3d/water';
 import { onHero } from '../../core/world3d/carry';
 import { PUDDLE_FULL, WATER, WATER_REACH } from '../../content/effects/water';
-import { type Dissipation, spellsOf } from '../../core/magic';
-import { MYSTERIES } from '../../content/magic';
+import { type Dissipation, applySpell, spellsOf } from '../../core/magic';
+import { MYSTERIES, SPELLS } from '../../content/magic';
 import { addFatigue, applyEffects, unhurt } from '../../core/damage';
 import type { Tagged } from './types';
 import type { SpikeWorld } from './index';
@@ -222,6 +222,8 @@ export class Acting {
       // Magic (plan B9): a failed cast discharges on the caster; a flow felt is shown round the hero.
       else if (e.kind === 'dissipate') this.dissipated(doer.id, e.d, e.at);
       else if (e.kind === 'sense' && hero) w.filaments.sense(e.aspect, 60 + 30 * e.advantages);
+      // A spell on oneself (B9): what it does to a person happens to the doer (a ward, stanching, rest).
+      else if (e.kind === 'onSelf') this.spelledSelf(doer.id, e.spell, e.advantages);
     }
     // A wrong by the hero is answered by whoever saw it (B3c); what the map's people do wrong waits for them to be watched too.
     if (hero && r.wrongs?.length) {
@@ -273,6 +275,14 @@ export class Acting {
     if (row.fatigue) addFatigue(i, row.fatigue, 'magic');
     w.fights.setInjuries(id, row.effects?.length ? applyEffects(i, row.effects, w.actRng).injuries : i);
     if (row.blaze) w.effects.blazeAt(this.spotOf(id) ?? at, row.blaze);
+  }
+
+  /** A spell cast on oneself out of a fight (B9): its effects on a person, more for advantages (harm and pushes aside). */
+  private spelledSelf(id: string, spell: string, adv: number): void {
+    const w = this.w, s = SPELLS[spell];
+    if (!s?.fight) return;
+    const i = w.fights.injuriesOf(id) ?? unhurt();
+    w.fights.setInjuries(id, applySpell(i, s.fight.does.filter((e) => e.k !== 'harm' && e.k !== 'push'), adv, w.actRng).after);
   }
 
   /** Set the hero down on a seat: on its top, facing the way it faces, until they walk. */

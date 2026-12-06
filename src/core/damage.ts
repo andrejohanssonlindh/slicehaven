@@ -322,6 +322,67 @@ export interface Injuries {
   /** Knocked out and bleeding, failed the death roll: one healing try left this scene. */
   dying: boolean;
   dead: boolean;
+  /** Conditions that last a while (B9: what spells leave on someone), each with its own mechanics and time left. */
+  under?: Lasting[];
+}
+
+/**
+ * A condition that lasts (plan B9: a spell's sleep, ward, dazzle…), carrying its own mechanics so the rules need no
+ * table to read it: `minus` D6 off every action (or only `uses`), `armour` on every part (or only against `vs`),
+ * `asleep` (can't act; harm wakes them), `blind` (as blinded, the whole time), `bonus` D6 on `uses` (a blessing).
+ * `left`: seconds to go (a fight round is 6).
+ */
+export interface Lasting {
+  id: string;
+  /** What it is called in the log and on the card ("asleep"). */
+  label: string;
+  left: number;
+  minus?: number;
+  bonus?: number;
+  uses?: RollUse['kind'][];
+  armour?: number;
+  vs?: DamageType[];
+  asleep?: true;
+  blind?: true;
+}
+
+const lastingOf = (i: Injuries): Lasting[] => i.under ?? [];
+/** Are they held asleep by something (a spell)? */
+export const asleep = (i: Injuries): boolean => lastingOf(i).some((l) => l.asleep);
+/** Armour a lasting condition gives against a type of damage. */
+export const lastingArmour = (i: Injuries, type: DamageType): number =>
+  lastingOf(i).reduce((s, l) => s + (l.armour && (!l.vs || l.vs.includes(type)) ? l.armour : 0), 0);
+/** Dice a lasting condition adds to a roll (a blessing). */
+export const lastingBonus = (i: Injuries, use: RollUse): number =>
+  lastingOf(i).reduce((s, l) => s + (l.bonus && (!l.uses || l.uses.includes(use.kind)) ? l.bonus : 0), 0);
+
+/** Put a lasting condition on someone: the same one again lasts the longer of the two, not twice. */
+export function addLasting(before: Injuries, l: Lasting): Injuries {
+  const i = structuredClone(before);
+  const old = lastingOf(i).find((x) => x.id === l.id);
+  if (old) old.left = Math.max(old.left, l.left);
+  else i.under = [...lastingOf(i), l];
+  return i;
+}
+
+/** Time passes for lasting conditions: those run out are gone. */
+export function tickLasting(before: Injuries, seconds: number): Injuries {
+  if (!before.under?.length || seconds <= 0) return before;
+  const under = before.under.map((l) => ({ ...l, left: l.left - seconds })).filter((l) => l.left > 0);
+  const i = { ...before };
+  if (under.length) i.under = under;
+  else delete i.under;
+  return i;
+}
+
+/** Harm wakes them: sleep laid on them is broken. */
+export function wake(before: Injuries): Injuries {
+  if (!asleep(before)) return before;
+  const under = lastingOf(before).filter((l) => !l.asleep);
+  const i = { ...before };
+  if (under.length) i.under = under;
+  else delete i.under;
+  return i;
 }
 
 export const unhurt = (baseFatigue = 0): Injuries => ({
@@ -478,7 +539,7 @@ export interface RollUse {
 const PAINED_ATTRS = new Set(['Förflyttning', 'Kroppsbyggnad', 'Reaktion', 'Vaksamhet']);
 
 /** One reason a roll loses dice: a short effect, pain, a wounded part, broken ribs, on the ground for good, blinded, an eye lost. */
-export type PenaltyWhy = ShortKind | 'pain' | BodyPart | 'ribs' | 'grounded' | 'blinded' | 'eye';
+export type PenaltyWhy = ShortKind | 'pain' | BodyPart | 'ribs' | 'grounded' | 'blinded' | 'eye' | 'spell';
 
 /**
  * Can't stand (the director: "I broke his leg, he stands afterwards"): a broken leg is useless, a broken hip can't
@@ -509,7 +570,9 @@ export function penaltyParts(i: Injuries, use: RollUse): { why: PenaltyWhy; n: n
     const leg: BodyPart = (i.wounds.rightLeg ?? 0) > (i.wounds.leftLeg ?? 0) ? 'rightLeg' : 'leftLeg';
     add(leg, i.wounds[leg] ?? 0);
   }
-  if (use.sight && i.blinded) add('blinded', 2);
+  if (use.sight && (i.blinded || lastingOf(i).some((l) => l.blind))) add('blinded', 2);
+  // What spells left on them (B9): their own dice off actions, or only some kinds of roll.
+  if (use.kind !== 'shock' && use.kind !== 'death') for (const l of lastingOf(i)) if (l.minus && (!l.uses || l.uses.includes(use.kind))) add('spell', l.minus);
   if (use.ranged && i.eyes > 0 && !use.aimed) add('eye', 1);
   return out;
 }
@@ -588,6 +651,7 @@ export function rollHit(h: HitInput, tables: Record<DamageType, WoundTableDef>, 
   const net = damageRoll.total + extra - Math.max(0, h.armour);
   const t = damageTable(net);
   let after = structuredClone(h.victim);
+  if (net > 0) after = wake(after);
   if (t.fatigue > 0) {
     addFatigue(after, t.fatigue + (h.brutal ?? 0), 'hits');
     after.shockDue = true;

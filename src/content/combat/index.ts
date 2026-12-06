@@ -6,7 +6,7 @@ import { type FightCondition, type FightDoing, type FightLibrary, type FightOrde
  * nothing else to edit. A style is named after the kind of person it is for (`gladiator`), or given to someone in a
  * map (`"fights": "coward"`); everyone else fights by `default`. Bands (B8c): `job-soldier`, `job-guard`, `job-brigand`;
  * orders a leader gives (B8f): `orders/`, lines put in front of a style (`withOrder`), their choices in `does/orders.ts`;
- * shooting (B8d): `ranged-lines.ts` at the top of each; casting (B9): `does/magic.ts`, first in those lines; a caster's own style: `styles/fire-witch.ts`.
+ * shooting (B8d): `ranged-lines.ts` at the top of each; casting (B9): `does/magic.ts`, first in those lines; mending friends: `mend`; casters' own styles: `styles/fire-witch.ts`, `styles/healer.ts`.
  */
 const whenFiles = import.meta.glob<{ default: FightCondition | FightCondition[] }>('./when/*.ts', { eager: true });
 const doFiles = import.meta.glob<{ default: FightDoing | FightDoing[] }>('./does/*.ts', { eager: true });

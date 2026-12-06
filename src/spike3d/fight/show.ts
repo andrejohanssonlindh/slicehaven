@@ -10,7 +10,8 @@ import { showRolls } from '../../ui/dice';
 import { effectText, partName, poolText, riskText } from '../condition';
 import { cards } from './columns';
 import { type FightCtx, cap } from './ctx';
-import { BANDS, COVERS, HOW, VERDICT, hitWord, rollText } from './words';
+import { BANDS, COVERS, HOW, VERDICT, hitWord, rollText, spellNotes } from './words';
+import { ASPECTS } from '../../core/filaments';
 
 /**
  * Showing a round (B8g F3, F4): the world plays it out (walks, strikes met by parries, flinches, falls), what a blow
@@ -342,17 +343,30 @@ export function makePlayback(ctx: FightCtx): Playback {
       }
       return;
     }
+    const spell = SPELLS[l.spell];
     const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
-    const dodged = !l.hit && !!l.defend;
-    if (dodged) setTimeout(() => w.figures.play(l.target, 'dodge'), 150);
-    if (from && to) await w.missiles.fly(from, to, 'fire', 1.4, false);
-    if (dodged) float(l.target, t('fight.verdict.dodge', VERDICT.dodge), 'miss');
-    const defText = !l.defend ? '' : `, ${whose(l.target)} ${t('fight.how.dodge', HOW.dodge)} ${openPools(l.target) ? `${poolText(l.defendWhy!)} = ` : ''}${l.defend.total}`;
-    const verdict = l.hit ? t('fight.hits', 'it hits') : t('fight.verdict.dodge', VERDICT.dodge);
+    const resisted = !l.hit && !!l.defend;
+    const howWord = l.resist ? t('fight.how.resist', 'resists with {what}', { what: rollableName(l.resist) }) : t('fight.how.dodge', HOW.dodge);
+    if (resisted && !l.resist) setTimeout(() => w.figures.play(l.target, 'dodge'), 150);
+    // (Flung at someone: a dart in the aspect's colour; a touch or on oneself: nothing flies.)
+    const tint = ASPECTS.find((a) => a.id === spell?.aspect)?.color;
+    if (from && to && l.target !== l.who && (spell?.fight?.reach ?? 0) > 2) await w.missiles.fly(from, to, spell?.aspect === 'pyro' ? 'fire' : 'spell', 1.4, false, tint);
+    if (resisted) float(l.target, l.resist ? t('fight.verdict.resist', 'resisted') : t('fight.verdict.dodge', VERDICT.dodge), 'miss');
+    const defText = !l.defend ? '' : `, ${whose(l.target)} ${howWord} ${openPools(l.target) ? `${poolText(l.defendWhy!)} = ` : ''}${l.defend.total}`;
+    const notes = spellNotes(l.notes, openPools(l.target));
+    const at = l.target === l.who ? '' : ` ${t('fight.caston.at', 'on {who}', { who: ctx.nameOf(l.target) })}`;
+    const verdict = !l.hit ? (l.resist ? t('fight.verdict.resisted', 'they resist it') : t('fight.verdict.dodge', VERDICT.dodge))
+      : l.result ? t('fight.hits', 'it hits') : notes.length ? notes.join(', ') : t('fight.castdone', 'it takes');
     const rolls: Roll[] = [{ ...l.roll, label: t('fight.castroll', '{who}: cast', { who: ctx.Name(l.who) }) }];
-    if (l.defend) rolls.push({ ...l.defend, label: t('fight.defroll', '{who}: {how}', { who: ctx.Name(l.target), how: t('fight.how.dodge', HOW.dodge) }) });
+    if (l.defend) rolls.push({ ...l.defend, label: t('fight.defroll', '{who}: {how}', { who: ctx.Name(l.target), how: howWord }) });
     await reveal(rolls, [mine, ...(l.defend ? [l.target === 'hero'] : [])], [`${cap(verdict)}.`]);
-    log(`${verb}: ${castText} ${t('fight.castneed', 'against {n}', { n: l.difficulty })}${defText}: ${verdict}.`, mine ? 'you' : 'they');
+    log(`${verb}${spell?.fight?.on === 'foe' ? '' : at}: ${castText} ${t('fight.castneed', 'against {n}', { n: l.difficulty })}${defText}: ${verdict}${l.result && notes.length ? `; ${notes.join(', ')}` : ''}.`, mine ? 'you' : 'they');
+    if (l.pushed) w.fights.moveFighter(l.target, l.pushed.x, l.pushed.z);
+    if (l.hit && !l.result) {
+      const f = ctx.s.fight?.fighters.find((x) => x.id === l.target);
+      if (f) w.fights.setInjuries(l.target, f.injuries);
+      if (notes.length) float(l.target, notes[0], spell?.fight?.on === 'foe' ? 'hit' : 'miss');
+    }
     if (l.hit && l.result) {
       const r = l.result;
       if (goingDown.has(l.target) || r.after.out || r.after.dead || r.after.short.includes('fall')) { if (!w.figures.isLying(l.target)) w.figures.play(l.target, 'fall'); }

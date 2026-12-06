@@ -1,6 +1,6 @@
 # Magic (plan B9)
 
-*2026-11-17. B9 was agreed as next after effects (2026-11-10). Agreed (Q53 A) 2026-12-06; **the first slice is built**, see [As built](#as-built-first-slice-2026-12-06) at the end. The rules are in our own words, from the base book's chapter on mysticism; nothing is copied. Earlier notes: [filaments](magic-filaments.md) (the field we have), [magic on the map](magic-on-map.md) (ideas per mystic skill).*
+*2026-11-17. B9 was agreed as next after effects (2026-11-10). Agreed (Q53 A) 2026-12-06; **three slices are built** (fire, then spells in a fight, then nine aspects of spells), see [As built](#as-built-first-slice-2026-12-06) at the end. The rules are in our own words, from the base book's chapter on mysticism; nothing is copied. Earlier notes: [filaments](magic-filaments.md) (the field we have), [magic on the map](magic-on-map.md) (ideas per mystic skill).*
 
 ## What the rules ask of a caster
 - **Being reshaped** (a base value in *Sensing*): only they feel the flow at all, and only they can learn magic.
@@ -73,8 +73,29 @@ Not in the first slice: prayers (channelling), rituals, improvising, other aspec
 - **The map's people:** anyone who knows a fight spell casts it first (the line `cast` at the top of every style). The brigands on the field now have a **fire-witch** (`brigand-witch`, her own style: cast, keep her distance, come no nearer than 20 m, fight only when caught).
 - **Out in a field the fire flow is very weak (−2D6)**: a fire-witch fails often there. Fighting by a fire is where she's strong. That is the aspect's nature as the field has it, and Q56 may change it.
 
+**Beyond fire (third slice, the same day):** nine aspects now, a mystery of three spells each (our own names and words; difficulties picked to match the book's spread, 8 to 14).
+- **The mysteries:**
+  - *The fire-lance* (fire): Fire dart; **Fire ward** (4 armour against burns, a minute); **Searing touch** (4D6 fire at a touch, no dodging).
+  - *The mending hand* (life): **Stanch blood**; **Ease the fever** (infection −1 level); **Second wind** (3 fatigue lifts).
+  - *The moon's lull* (moon): **Lull to sleep** (resisted with self-control: asleep a minute, a blow wakes them); **Heavy eyelids** (−1D6 on everything, 30 s); **Moonlit calm** (+1D6 on spells, a minute).
+  - *The lantern's gift* (light): **Dazzle** (resisted with alertness: blinded two rounds); **Flash** (resisted with reaction: dazed); **Clear eye** (+1D6 to fight, 30 s).
+  - *The winter's bite* (cold): **Frost bolt** (3D6 cold, dodged, 20 m); **Numbing chill** (resisted with vitality: −1D6 to fight and move); **Cool the burn** (flames out, a point of fatigue lifts).
+  - *The mountain's skin* (stone): **Stone skin** (3 armour against blades and blows, a minute); **Trip the ground** (resisted with reaction: knocked down); **Hurl a stone** (2D6 crushing, dodged).
+  - *The wind's hand* (air): **Gust** (resisted with physique: thrown 3 m and down); **Wind shield** (4 armour against points, a minute); **Spark** (4D6 lightning, dodged, 25 m).
+  - *The grave's touch* (death): **Wither** (3D6 rot at a touch, resisted with vitality); **Dread** (resisted with self-control: −1D6 on everything); **Hold back death** (bleeding stops, a point of fatigue lifts).
+  - *The river's mercy* (water): **Water lash** (2D6 crushing and 2 m back, dodged); **Clean the wound** (infection −2 levels); **Douse** (flames out, on a friend or a burning thing).
+- **How a spell is written:** its `fight` part says whom it is for (a foe, a friend, oneself), its reach (0: a touch), how it's resisted (a dodge, or an attribute rolled against the cast), and what it does, from a small list: harm, stanch, cure, rest, douse, a push, an after-effect (dazed, down), or a **lasting condition**. A new spell of these kinds is a new file.
+- **Lasting conditions** (new, `Injuries.under`): asleep, a penalty, a bonus, armour, blinded, each with its seconds left. They run out by rounds in a fight and by world time outside one; the same one again lasts the longer, not twice. The *You* sheet and the cards list them with the seconds left. A sleeper lies down and wakes when hit.
+- **Spells on yourself out of a fight:** the warding and mending ones are offered where you stand (*Turn your skin to stone*, *Stanch your bleeding*).
+- **Your panel:** a foe spell goes at the foe you face. A friend spell has a button for you and for each friend in reach (three at most). It's greyed with "nothing it would do now" when it wouldn't help.
+- **The minds:** a new choice, `mend`. A caster who knows a helping spell goes to whoever is bleeding first (walks over and casts, or runs over when far), then wards and mends the rest. Casters only try spells they have about an even chance at, so nobody keeps blowing the flow up in their own face.
+- **On the field:** the Reeve's men have a **healer** now (`reeve-healer`, with the mending hand and the mountain's skin, own style: mend, ward, keep out of the press, yield early).
+- **The flow matters:** moon spells are dead by day in the arena, cold is weak in summer, and so on, by the field. Q56 still applies.
+
 **Not yet:**
 - Advantages don't make a spell bigger out of a fight.
+- The shadow, sun, heat, star and cosmos aspects have no mystery yet.
+- Spells on many at once (an area), and spells cast on others out of a fight.
 - No fading.
 - Being seen casting isn't noticed.
 - Sensing shows only fire.

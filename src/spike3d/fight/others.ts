@@ -1,3 +1,4 @@
+import { helps } from '../../core/magic';
 import { styleFor } from '../../content/combat';
 import { SPELLS } from '../../content/magic';
 import { SKILL_SETS, rollableName } from '../../content/rollables';
@@ -193,8 +194,11 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
   else if (you && fight.offer && ctx.s.battle) out.push({ key: 'accept', label: t('fight.acceptwho', 'Let {who} yield', { who: ctx.Name(fight.offer) }), go: done.accept });
   const role = roleOf(fight, ctx.s.actor);
   out.push(...spells(ctx, role === 'defender'));
-  out.push(demand(ctx, role === 'defender'));
-  out.push(plea(ctx, role === 'defender'));
+  // (Talking a foe down, or begging off, is yours to do: an ally you steer fights.)
+  if (you) {
+    out.push(demand(ctx, role === 'defender'));
+    out.push(plea(ctx, role === 'defender'));
+  }
   if (role === 'free') {
     // (With a side action picked to go with a shot, this plays it alone.)
     out.push(ctx.s.side
@@ -212,18 +216,30 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
  */
 function spells(ctx: FightCtx, defending: boolean): Move[] {
   const me = meOf(ctx), foe = foeOf(ctx);
+  const fight = ctx.s.fight!;
   return (me.spells ?? []).flatMap((id) => {
     const s = SPELLS[id];
     if (!s?.fight) return [];
+    const name = t(`spell.${id}.name`, s.name);
     const why = castWhy(me, s, ctx.rules);
-    const can = !!why && canAct(foe) && castable(me, foe, ctx.rules).includes(id);
-    const small = !why ? t('fight.cast.dead', 'the flow is dead here')
-      : !castable(me, foe, ctx.rules).includes(id) ? t('fight.cast.far', 'out of reach or sight ({m} m)', { m: s.fight.reach })
-        : t('fight.cast.D', '{skill} {dice}{vs}', { skill: rollableName(s.skill), dice: diceText(why.dice), vs: ctx.level().foeExact ? t('fight.pleavs', ' against {d}', { d: s.difficulty }) : '' });
-    return [{
-      key: `cast:${id}`, label: t('fight.castN', 'Cast {spell}', { spell: t(`spell.${id}.name`, s.name) }), small,
-      go: can ? () => ctx.play(withSide(ctx, { cast: { spell: id, target: foe.id }, ...(defending ? { defend: 'standard' as const } : {}) })) : null,
-    }];
+    const dice = why ? t('fight.cast.D', '{skill} {dice}{vs}', { skill: rollableName(s.skill), dice: diceText(why.dice), vs: ctx.level().foeExact ? t('fight.pleavs', ' against {d}', { d: s.difficulty }) : '' }) : '';
+    const go = (target: string) => () => ctx.play(withSide(ctx, { cast: { spell: id, target }, ...(defending ? { defend: 'standard' as const } : {}) }));
+    // At the foe you face; for yourself; or for each friend in reach (yourself first, then the nearest, three at most).
+    const targets = s.fight.on === 'foe' ? (foe ? [foe] : [])
+      : s.fight.on === 'self' ? [me]
+        : fight.fighters.filter((f) => f.side === me.side && !f.injuries.dead && !f.gone && castable(me, f, ctx.rules).includes(id))
+          .sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))).slice(0, 3);
+    if (!targets.length) return [{ key: `cast:${id}`, label: t('fight.castN', 'Cast {spell}', { spell: name }), small: t('fight.cast.noone', 'no one in reach ({m} m)', { m: s.fight.reach }), go: null }];
+    return targets.map((tg) => {
+      const needless = s.fight!.on !== 'foe' && !helps(s.fight!, tg.injuries);
+      const can = !!why && !needless && (s.fight!.on !== 'foe' || canAct(tg)) && castable(me, tg, ctx.rules).includes(id);
+      const small = !why ? t('fight.cast.dead', 'the flow is dead here')
+        : needless ? t('fight.cast.needless', 'nothing it would do now')
+          : !castable(me, tg, ctx.rules).includes(id) ? t('fight.cast.far', 'out of reach or sight ({m} m)', { m: s.fight!.reach }) : dice;
+      const label = s.fight!.on === 'foe' ? t('fight.castN', 'Cast {spell}', { spell: name })
+        : tg.id === me.id ? t('fight.castself', '{spell} on yourself', { spell: name }) : t('fight.caston', '{spell} on {who}', { spell: name, who: ctx.Name(tg.id) });
+      return { key: s.fight!.on === 'foe' || targets.length === 1 && tg.id === me.id ? `cast:${id}` : `cast:${id}:${tg.id}`, label, small, go: can ? go(tg.id) : null };
+    });
   });
 }
 

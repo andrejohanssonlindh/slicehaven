@@ -2,7 +2,7 @@ import type { Dice } from './chargen/tables';
 import { type Roll, rollTest } from './dice';
 import type { Rng } from './rng';
 import type { AspectId } from './filaments';
-import type { BurnKind, DamageType, Effect } from './damage';
+import { type BurnKind, type DamageType, type Effect, type Injuries, type Lasting, addLasting, applyEffects, recoverFatigue } from './damage';
 
 /**
  * Magic (plan B9; design `director/design/magic.md`): the parts of the rules about casting, with no world in them.
@@ -79,11 +79,93 @@ export interface SpellBase {
   /** The aspect's skill rolled (`Pyrotropi`). */
   skill: string;
   difficulty: number;
-  /**
-   * How it is cast in a fight, if it can be (the mystic phase, after the melee): at someone within `reach` metres in
-   * sight; `damage` dice of a type (+1D6 an advantage); `dodge`: the target may dodge against the cast's result.
-   */
-  fight?: { reach: number; damage: number; type: DamageType; burn?: BurnKind; dodge?: true };
+  /** How it is cast on a person (in a fight, in the mystic phase): who, how far, how they may resist, what it does. */
+  fight?: PersonSpell;
+}
+
+/**
+ * A spell cast on a person (B9): `on` a foe, a friend (anyone on the caster's side, themselves too) or only themselves;
+ * within `reach` metres (0: a touch) and in sight; a foe may resist, by dodging (`'dodge'`) or with a roll of their own
+ * (a skill or attribute id) against the cast's result; then each of `does` happens.
+ */
+export interface PersonSpell {
+  on: 'foe' | 'friend' | 'self';
+  reach: number;
+  resist?: 'dodge' | string;
+  does: SpellEffect[];
+}
+
+/**
+ * What a spell does to a person (B9), each part plain data; advantages make most of them more:
+ * - `harm`: `dice` D6 of a type (+1D6 an advantage), through the wound tables (`burn`: which burn table);
+ * - `stanch`: bleeding stops; `cure`: an infection eases by `n` levels (+1 an advantage); `rest`: `n` fatigue comes back
+ *   (+1 an advantage); `douse`: fire on them goes out;
+ * - `after`: after-effects as the wound tables know them (dazed, knocked down, pain…);
+ * - `lasting`: a condition for `seconds` (+`perAdv` an advantage), with its own mechanics (`Lasting`);
+ * - `push`: thrown `m` metres back from the caster (+1 an advantage).
+ */
+export type SpellEffect =
+  | { k: 'harm'; dice: number; type: DamageType; burn?: BurnKind }
+  | { k: 'stanch' }
+  | { k: 'cure'; n: number }
+  | { k: 'rest'; n: number }
+  | { k: 'douse' }
+  | { k: 'after'; effects: Effect[] }
+  | { k: 'lasting'; lasting: Omit<Lasting, 'left'>; seconds: number; perAdv?: number }
+  | { k: 'push'; m: number };
+
+/** What a spell's effects did, for the log (plain words; the page translates): `rested 3`, `asleep`… */
+export type SpellNote = { k: 'stanched' | 'cured' | 'healed' | 'doused' | 'nothing' } | { k: 'rested'; n: number } | { k: 'lasting'; id: string; label: string; seconds: number } | { k: 'after'; effects: Effect[] };
+
+/**
+ * The effects of a spell on someone that need no aim, armour or ground (all but `harm` and `push`, which the fight
+ * works out): the injuries after, and what happened.
+ */
+export function applySpell(before: Injuries, does: readonly SpellEffect[], adv: number, rng: Rng): { after: Injuries; notes: SpellNote[] } {
+  let i = before;
+  const notes: SpellNote[] = [];
+  for (const e of does) {
+    switch (e.k) {
+      case 'stanch':
+        if (i.bleed) { i = { ...i, bleed: null, dying: false }; notes.push({ k: 'stanched' }); }
+        break;
+      case 'cure': {
+        if (!i.infection) break;
+        const level = i.infection.level - e.n - adv;
+        i = { ...i, infection: level > 0 ? { ...i.infection, level } : null };
+        notes.push({ k: level > 0 ? 'cured' : 'healed' });
+        break;
+      }
+      case 'rest': {
+        const n = Math.min(i.fatigue, e.n + adv);
+        if (n > 0) { i = recoverFatigue({ ...i, rested: 0 }, n, 1); notes.push({ k: 'rested', n }); }
+        break;
+      }
+      case 'douse':
+        if (i.ignited) { i = { ...i, ignited: null }; notes.push({ k: 'doused' }); }
+        break;
+      case 'after':
+        i = applyEffects(i, e.effects, rng).injuries;
+        notes.push({ k: 'after', effects: e.effects });
+        break;
+      case 'lasting': {
+        const seconds = e.seconds + adv * (e.perAdv ?? 0);
+        i = addLasting(i, { ...e.lasting, left: seconds });
+        notes.push({ k: 'lasting', id: e.lasting.id, label: e.lasting.label, seconds });
+        break;
+      }
+      default: break;
+    }
+  }
+  if (!notes.length && !does.some((e) => e.k === 'harm' || e.k === 'push')) notes.push({ k: 'nothing' });
+  return { after: i, notes };
+}
+
+/** Would this spell do anything for this friend now (bleeding to stanch, fatigue to take, a ward they lack…)? */
+export function helps(spell: PersonSpell, i: Injuries): boolean {
+  return spell.does.some((e) =>
+    (e.k === 'stanch' && !!i.bleed) || (e.k === 'cure' && !!i.infection) || (e.k === 'rest' && i.fatigue >= 2) || (e.k === 'douse' && !!i.ignited)
+    || (e.k === 'lasting' && !(i.under ?? []).some((l) => l.id === e.lasting.id) && !e.lasting.asleep && !e.lasting.minus));
 }
 
 /** A mystery (`content/magic/mysteries/`): three related spells, learned together. */
