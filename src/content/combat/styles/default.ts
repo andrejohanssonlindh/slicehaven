@@ -7,7 +7,7 @@ const style: FightStyle = {
   lines: [
     { when: { beaten: 1 }, do: 'offerYield' },
     { do: 'pickUp' },
-    { do: 'closeIn' },
+    { do: 'closeIn', pick: 'help' },
     { do: 'strike', weights: { standard: 4, quick: 1, powerful: 1 } },
     { do: 'defend', weights: { standard: 4, defensive: 2 } },
   ],

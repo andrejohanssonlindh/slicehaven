@@ -1,4 +1,4 @@
-import type { AttackTactic, DefenceTactic } from '../../../core/combat';
+import { type AttackTactic, type DefenceTactic, beaten, meleeFoes } from '../../../core/combat';
 import { ANSWER_ATTACK, ANSWER_DEFENCE, type FightDoing, type FightLine, lean, usableAttack, weighted } from '../../../core/fightmind';
 
 /**
@@ -15,13 +15,18 @@ const anyWeight = (w: Record<string, number>) => Object.values(w).some((v) => v 
 const doings: FightDoing[] = [
   {
     id: 'strike',
-    about: 'Strike, with a tactic picked by "weights" (standard, quick, powerful); leans to the answer if they know the defence.',
+    about: 'Strike, with a tactic picked by "weights" (standard, quick, powerful, group: at all of several); leans to the answer if they know the defence. Alone against several, the most beaten of them.',
     keys: ['weights', 'lean'],
     fills: 'main',
-    choose: (line, { me, known, rng }) => {
-      let w = usableAttack(me, weightsOf<AttackTactic>(line, ['standard', 'quick', 'powerful']));
+    choose: (line, { fight, me, known, rng }) => {
+      const foes = meleeFoes(fight, me);
+      let w = usableAttack(me, weightsOf<AttackTactic>(line, ['standard', 'quick', 'powerful', 'group']), foes.length);
       if (known?.defend && line.lean !== false) w = lean(w, ANSWER_ATTACK[known.defend]);
-      return anyWeight(w) ? { attack: weighted(w, rng) } : null;
+      if (!anyWeight(w)) return null;
+      const attack = weighted(w, rng);
+      // (Alone against several: the one closest to giving way.)
+      const target = foes.length >= 2 && attack !== 'group' ? foes.slice().sort((a, b) => beaten(b) - beaten(a))[0].id : undefined;
+      return { attack, ...(target ? { target } : {}) };
     },
   },
   {

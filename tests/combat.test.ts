@@ -24,7 +24,7 @@ const fighter = (id: string, side: number, x: number, over: Partial<Fighter> = {
 });
 
 const STYLE: Style = {
-  id: 'test', spare: 12, lines: [
+  id: 'test', spare: 12, spares: true, lines: [
     { when: { foeDown: true }, do: 'finish' },
     { do: 'pickUp' },
     { do: 'closeIn' },
@@ -120,7 +120,7 @@ describe('the edge or the point', () => {
     expect(damageWith(rapier, 'crush').type).toBe('thrust');
     const blow = (strikeWith?: 'cut' | 'thrust') => {
       const f = startFight([fighter('a', 0, 0, { weapon: { id: 'r', weapon: row('Värja') }, pools: { Svärd: { n: 12, mod: 0 } } }), fighter('b', 1, 1.5)]);
-      f.melee = { attacker: 0, opened: 0 };
+      f.melees = [{ ids: ["a", "b"], attacker: 0, opened: 0 }];
       const r = resolveRound(f, { a: { attack: 'standard', ...(strikeWith ? { strikeWith } : {}) }, b: { defend: 'standard' } }, RULES, Rng.fromSeed(5));
       return r.log.find((l): l is Extract<LogLine, { k: 'attack' }> => l.k === 'attack')!;
     };
@@ -135,7 +135,7 @@ describe('the edge or the point', () => {
 describe('fatigue', () => {
   it('remembers where it came from, and goes back with time (Q49)', () => {
     const f = startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]);
-    f.melee = { attacker: 0, opened: 0 };
+    f.melees = [{ ids: ["a", "b"], attacker: 0, opened: 0 }];
     const r = resolveRound(f, { a: { attack: 'powerful' }, b: { defend: 'defensive' } }, RULES, Rng.fromSeed(3));
     const [a, b] = r.fight.fighters;
     expect(a.injuries.fatigueFrom.powerful).toBe(2);
@@ -153,7 +153,7 @@ describe('fatigue', () => {
 
   it('a plea to yield: granted ends the fight with the pleader spared; refused, an attacker loses their blow', () => {
     const f = startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]);
-    f.melee = { attacker: 0, opened: 0 };
+    f.melees = [{ ids: ["a", "b"], attacker: 0, opened: 0 }];
     expect(pleaDifficulty(f, 'a', STYLE)).toBe(12);
     const yes = resolveRound(f, { a: { plead: { dice: { n: 9, mod: 0 }, difficulty: 6 } } }, RULES, Rng.fromSeed(1));
     expect(yes.fight.winner).toBe(1);
@@ -180,7 +180,7 @@ describe('fatigue', () => {
 
   it('making the foe yield: harder than a plea; granted, they lay down their weapons and the fight is won', () => {
     const f = startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]);
-    f.melee = { attacker: 0, opened: 0 };
+    f.melees = [{ ids: ["a", "b"], attacker: 0, opened: 0 }];
     expect(demandDifficulty(f, 'a', STYLE)).toBe(12 + DEMAND_EXTRA);
     const yes = resolveRound(f, { a: { demand: { dice: { n: 9, mod: 0 }, difficulty: 6 } } }, RULES, Rng.fromSeed(1));
     expect(yes.fight.winner).toBe(0);
@@ -223,7 +223,7 @@ describe('fatigue', () => {
     expect(r.fight.midRound).toBe(true);
     expect(r.log.some((l) => l.k === 'attack')).toBe(false);
     // The second half: the tactic chosen now is the one struck with; the round then moves on.
-    const att = r.fight.melee!.attacker === 0 ? 'a' : 'b';
+    const att = r.fight.melees[0].attacker === 0 ? 'a' : 'b';
     const r2 = resolveRound(r.fight, { [att]: { attack: 'powerful', move: { x: 50, z: 0 } } }, RULES, Rng.fromSeed(3), { pauseOnOpen: true });
     const blow = r2.log.find((l) => l.k === 'attack');
     expect(blow?.k === 'attack' && blow.tactic).toBe('powerful');
@@ -266,7 +266,7 @@ describe('fatigue', () => {
     let seen = 0;
     for (let s = 1; s < 400 && seen < 3; s++) {
       const f = startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]);
-      f.melee = { attacker: 0, opened: 0 };
+      f.melees = [{ ids: ["a", "b"], attacker: 0, opened: 0 }];
       const l = resolveRound(f, {}, RULES, Rng.fromSeed(s)).log.find((x) => x.k === 'attack');
       if (l?.k === 'attack' && l.defend && l.attack.total === l.defend.total) {
         seen++;
@@ -295,7 +295,7 @@ describe('drawing your own weapon', () => {
 
 describe('the upper hand (declared in reverse order)', () => {
   it('belongs to the attacker in a melee, with no roll', () => {
-    const f = { ...startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]), melee: { attacker: 1, opened: 1 } };
+    const f = { ...startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]), melees: [{ ids: ["a", "b"], attacker: 1, opened: 1 }] };
     const r = seizeInitiative(f);
     expect(r.fight.upper).toBe(1);
     expect(r.log).toEqual([]);
@@ -332,7 +332,7 @@ describe('the upper hand (declared in reverse order)', () => {
     for (const upper of [0, 1]) {
       const f = { ...startFight([fighter('a', 0, 0), fighter('b', 1, 4)]), upper };
       const r = resolveRound(f, { a: { move: { x: 2.5, z: 0 } } }, RULES, Rng.fromSeed(5), { pauseOnOpen: true });
-      expect(r.fight.melee?.attacker).toBe(upper);
+      expect(r.fight.melees[0]?.attacker).toBe(upper);
       expect(r.log.find((l) => l.k === 'open')).toMatchObject({ rolls: [] });
     }
     // Both reach for the one sword on the ground: whoever has the upper hand gets it.
@@ -345,7 +345,7 @@ describe('the upper hand (declared in reverse order)', () => {
   });
 
   it('lets someone who knows the other’s tactic lean to the answer', () => {
-    const f = { ...startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]), melee: { attacker: 0, opened: 1 } };
+    const f = { ...startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]), melees: [{ ids: ["a", "b"], attacker: 0, opened: 1 }] };
     const style: Style = { ...STYLE, lines: [{ do: 'strike', weights: { standard: 1, quick: 1, powerful: 1 } }, { do: 'defend', weights: { standard: 1, defensive: 1, counter: 1 } }] };
     const count = (known: Parameters<typeof chooseFor>[4], key: 'attack' | 'defend', value: string) => {
       const rng = Rng.fromSeed(11);
@@ -363,10 +363,10 @@ describe('a round', () => {
     let f = startFight([fighter('a', 0, 0), fighter('b', 1, 8)]);
     let r = resolveRound(f, { a: { move: { x: 8, z: 0 } } }, RULES, Rng.fromSeed(1));
     expect(r.fight.fighters[0].x).toBeCloseTo(5);
-    expect(r.fight.melee).toBeNull();
+    expect(r.fight.melees).toEqual([]);
     f = r.fight;
     r = resolveRound(f, { a: { move: { x: 6.5, z: 0 } } }, RULES, Rng.fromSeed(2));
-    expect(r.fight.melee).not.toBeNull();
+    expect(r.fight.melees.length).toBe(1);
     expect(r.log.some((l) => l.k === 'open')).toBe(true);
     expect(r.log.some((l) => l.k === 'attack')).toBe(true);
     expect(['attacker', 'defender']).toContain(roleOf(r.fight, 'a'));
@@ -401,11 +401,11 @@ describe('a round', () => {
     const f = startFight([fighter('a', 0, 0), fighter('b', 1, 1.5)]);
     const r1 = resolveRound(f, { a: { retreat: true }, b: { retreat: true } }, RULES, Rng.fromSeed(3));
     expect(r1.log.some((l) => l.k === 'retreat')).toBe(false);
-    const att = r1.fight.melee!.attacker === 0 ? 'a' : 'b';
+    const att = r1.fight.melees[0].attacker === 0 ? 'a' : 'b';
     if (r1.fight.winner === null && r1.fight.fighters.every((x) => !x.injuries.out)) {
       const r2 = resolveRound(r1.fight, { [att]: { retreat: true } }, RULES, Rng.fromSeed(4));
       expect(r2.log.some((l) => l.k === 'retreat')).toBe(true);
-      expect(r2.fight.melee).toBeNull();
+      expect(r2.fight.melees).toEqual([]);
     }
   });
 

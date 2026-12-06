@@ -12,6 +12,7 @@ export const ATTACKS: Record<AttackTactic, [name: string, does: string]> = {
   standard: [t('fight.tac.std', 'Standard'), ''],
   quick: [t('fight.tac.quickN', 'Quick'), t('fight.tac.quickD', '+1D6, −1D6 dmg, +1 fatigue')],
   powerful: [t('fight.tac.powerN', 'Powerful'), t('fight.tac.powerD', '−1D6, +2D6 dmg, +2 fatigue')],
+  group: [t('fight.tac.groupN', 'At them all'), t('fight.tac.groupD', 'one roll against each, −1D6, +1 fatigue')],
 };
 /** How a blow is dealt, by the kind of damage: on the buttons, and in the log's line for the blow. */
 export const STRIKES: Partial<Record<DamageType, string>> = {
@@ -66,7 +67,7 @@ export function intentOf(ctx: FightCtx, id: string, c: Choice): string {
   const role = roleOf(ctx.s.fight!, id);
   if (role === 'attacker') {
     if (c.retreat) parts.push(t('fight.means.retreat', 'break off'));
-    else parts.push({ standard: t('fight.means.strike', 'strike'), quick: t('fight.means.quick', 'strike quickly'), powerful: t('fight.means.powerful', 'strike with all their strength') }[c.attack ?? 'standard']);
+    else parts.push({ standard: t('fight.means.strike', 'strike'), quick: t('fight.means.quick', 'strike quickly'), powerful: t('fight.means.powerful', 'strike with all their strength'), group: t('fight.means.group', 'strike at all of you') }[c.attack ?? 'standard']);
   } else if (role === 'defender') {
     parts.push({ standard: t('fight.means.defend', 'defend'), defensive: t('fight.means.careful', 'defend carefully'), counter: t('fight.means.counter', 'wait for a chance to counter') }[c.defend ?? 'standard']);
   } else if (c.move) parts.push(c.move.run ? t('fight.means.run', 'run at you') : t('fight.means.close', 'close in'));

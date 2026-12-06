@@ -278,8 +278,8 @@ const LEG_CUTS = new Set<CutArea>(['foot', 'calf', 'knee', 'thigh', 'hip']);
 // ── A person's injuries (plain JSON, saved) ─────────────────────────────────────────────────────────────────────
 
 /** Where fatigue came from, so a person can see it ("7 of 16 from blows taken, 2 from powerful strikes"). */
-export type FatigueWhy = 'hits' | 'bleeding' | 'fire' | 'quick' | 'powerful' | 'careful' | 'counter';
-export const FATIGUE_WHYS: FatigueWhy[] = ['hits', 'bleeding', 'fire', 'powerful', 'quick', 'careful', 'counter'];
+export type FatigueWhy = 'hits' | 'bleeding' | 'fire' | 'quick' | 'powerful' | 'group' | 'careful' | 'counter';
+export const FATIGUE_WHYS: FatigueWhy[] = ['hits', 'bleeding', 'fire', 'powerful', 'quick', 'group', 'careful', 'counter'];
 
 /** Everything damage has done to one person. Plain JSON. */
 export interface Injuries {

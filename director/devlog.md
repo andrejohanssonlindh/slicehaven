@@ -2,6 +2,16 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Battles: two bands fight, you watch (B8c)
+
+- **Several fighters in the rules.** A fight now holds sub-fights: one against up to four. Two or more against one get +1D6 on every roll. Someone coming into reach joins a sub-fight on their side, or draws a foe off into one of their own. Several attackers face one defence roll; a lone attacker strikes one of the many (they strike back next round) or all of them at once (the group attack). One who yields is out; the rest fight on.
+- **Minds for battles.** New fighting styles for soldiers, guards and brigands: soldiers go to help a friend so it's two against one; brigands are brave in numbers and break when outnumbered. New conditions (outnumbered, outnumbering, alone, fewer).
+- **Bands on a map.** People can belong to a band, and a map says which bands are foes. Band members look for their foes as they look for you; when one sees one, a battle starts.
+- **The battle plays itself**, a round every 6 seconds (your number; Q55 asks about fires): everyone walks at once, then the blows fall, what each did floating up. A strip at the bottom: who is still standing, the round, Pause, Speed (1×, 2×, 4×), Watch (the view follows the battle), a short log, OK at the end. You walk about freely meanwhile.
+- **Try it:** `/spike3d/?map=field`. Tap the war horn next to you → *Blow the war horn*, then Watch. New game to see it again. [What was built and why](design/battles.md).
+- Not yet: you can't join a battle (next, after ranged). Ranged is next, then magic (Q53 taken as agreed).
+- Tests: 1,009 unit tests (9 new: sub-fights, the group attack, splitting, four at most, yielding, whole 4-against-4 battles by the minds); a new browser test (the horn, the battle to its end, kept through a reload). The duel's browser tests pass; the rapier test now calls a fresh gladiator if the fight ends before both blows (fresh dice each run made it fail now and then).
+
 ## 2026-12-05 — The creator's special rules, read by the game (B15, foundation)
 
 - A rule the game can read now gets a shape in data, keyed by the creator's own text, so nothing in the creator changes. A test checks every key is a rule the creator really gives.

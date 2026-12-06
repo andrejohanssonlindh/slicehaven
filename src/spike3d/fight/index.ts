@@ -303,7 +303,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
 
   function start(foe: string): void {
     const w = world();
-    if (s.fight) return;
+    if (s.fight || w.fights.inFight) return;
     const me = w.fights.fighterAt('hero'), them = w.fights.fighterAt(foe), p = w.talking.talkPerson(foe);
     if (!me || !them || !p) return;
     if (w.fights.injuriesOf(foe)?.dead) return notify(t('fight.alreadydead', '{name} is dead.', { name: p.name }));

@@ -5,7 +5,7 @@ import { rollableName } from '../rollables';
 /**
  * What the action frame runs on (`core/world3d/actions.ts`, design: director/design/actions.md): plain verbs in
  * `verbs/` and gates in `gates/`, one file each, found by themselves; the facts gates ask in `facts.ts`. A new verb is
- * a new file. (A vitest run that misses a brand-new file has a stale glob: edit this file once.) A verb may make a
+ * a new file. (A vitest run that misses a brand-new file has a stale glob: edit this file once; e.g. `sound-horn`, B8c.) A verb may make a
  * sound (`noise`), heard by those near (plan B5). Taking and carrying (B3b): `pick-up`, `slip-away`, `put-down`, and
  * the gates in `hands.ts`. Choosing from a thing (B8a): `take-from` (a rack's stock), `strike-gong` (call a fighter).
  * The pack (B6): `pack` (a thing straight in), `pack-held` (what you hold). Things that break (B7): `smash`, `mend`. Lifting more than you can carry (B6): `heave`. Containers (B6): `open-box`. Reading (B11): `read`, the gate `reads`. Water (B14): `water.ts`, the gates `carries` and `only-at`.

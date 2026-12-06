@@ -1,7 +1,7 @@
 import { rollableName } from '../../content/rollables';
 import { diceText } from '../../core/chargen/tables';
 import {
-  type AttackTactic, type Choice, type DefenceTactic, type Fighter, UNTRAINED, attackPool, attackTactics, canAct, defenceOptions, defencePool, roleOf, strikeWays, weaponOf,
+  type AttackTactic, type Choice, type DefenceTactic, type Fighter, UNTRAINED, attackPool, attackTactics, canAct, defenceOptions, defencePool, meleeOf, roleOf, strikeWays, weaponOf,
 } from '../../core/combat';
 import { totalFatigue } from '../../core/damage';
 import { t } from '../../i18n';
@@ -258,7 +258,7 @@ export function moves(ctx: FightCtx, box: HTMLElement, f0: Fighter, other: Fight
     b.classList.toggle('nope', !allowed);
     ag.appendChild(b);
   }
-  ag.appendChild(button(t('fight.retreatN', 'Retreat'), t('fight.retreatD', 'break off, 5 m back'), 'retreat', atkOn && fight.melee ? () => ctx.play(withSide(ctx, { retreat: true })) : null));
+  ag.appendChild(button(t('fight.retreatN', 'Retreat'), t('fight.retreatD', 'break off, 5 m back'), 'retreat', atkOn && meleeOf(fight, 'hero') ? () => ctx.play(withSide(ctx, { retreat: true })) : null));
 
   // Defensive: a row for each way to defend, a column for each tactic.
   const defOn = !offWhy(ctx, f, 'defend', mine);

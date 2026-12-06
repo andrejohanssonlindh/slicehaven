@@ -2,6 +2,9 @@
 
 *Archive of the questions in [questions](../questions.md) once answered or dropped. Newest on top. What they decided, if it still stands, is in the [decisions](../decisions.md).*
 
+## 2026-12-06
+- **Q53 Magic: the shape, and fire first? (B9)** → **A, taken as agreed**: the director asked for magic after battles and ranged ("pick what you feel is right"), with no change to the proposal. Fire first, as [proposed](../design/magic.md).
+
 ## 2026-11-11
 - **Q51 A map maker we both use?** → **yes, build it** (A), with **notes on places** to say what you want where; the phone only needs to place things, markers and text; the computer most of what Claude can do; and Claude should be able to use it too. Built as [the map maker](../design/map-maker.md), first slice the same day.
 

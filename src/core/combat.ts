@@ -1,7 +1,7 @@
 import type { Dice } from './chargen/tables';
 import { modify } from './checks';
 import {
-  type BodyPart, type DamageType, type HitResult, type Injuries, type PenaltyWhy, type PhaseEnd, type RollUse, type WoundTableDef,
+  type BodyPart, type DamageType, type FatigueWhy, type HitResult, type Injuries, type PenaltyWhy, type PhaseEnd, type RollUse, type WoundTableDef,
   addFatigue, endOfPhase, grounded, hitPart, totalFatigue, penaltyParts, rollHit, withPenalty,
 } from './damage';
 import { type Roll, advantages, rollDie, rollOpen, rollTable, rollTest } from './dice';
@@ -15,14 +15,23 @@ import type { Rng } from './rng';
  * choices (`resolveRound`) and comes back as a new fight and a log of what happened, with every roll, so the page can
  * show the dice and the world can play it out (walk, swing, drop a sword on the sand).
  *
- * This first slice is one against one, in melee: moving (walk 5 m, run 10 m), picking up, opening a melee
- * (Reaktion), attacking with a tactic, defending with a tactic (parry, block or dodge, whichever is best),
- * advantages spent on more damage (the edge to choose comes with B8b), retreating, the end of the phase
- * (bleeding, shock), dropping what is in a hit arm, the mercy stroke on someone knocked out. Several fighters (B8c)
- * and ranged (B8d) build on the same state. Nothing here knows the 3D world; distances are metres on the ground.
+ * Moving (walk 5 m, run 10 m), picking up, opening a melee (Reaktion), attacking with a tactic, defending with a
+ * tactic (parry, block or dodge, whichever is best), advantages spent on more damage (the edge to choose comes with
+ * B8b), retreating, the end of the phase (bleeding, shock), dropping what is in a hit arm, the mercy stroke on someone
+ * knocked out. **Several fighters (B8c):** any number on any number of sides, split into sub-fights (`Melee`), one
+ * against up to four; two or more against one get +1D6 (outnumbering); a fighter coming into reach joins a sub-fight on
+ * their side's role, or splits a foe off into a new one; a lone attacker strikes one of the many or all of them (the
+ * group attack); one defence roll holds against every attacker. Ranged (B8d) builds on the same state. Nothing here
+ * knows the 3D world; distances are metres on the ground.
  */
 
 // ── Distances (decided, Q45) ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * How long a round lasts in the world, seconds (the director, 2026-12-06: "6 secs per round here is reasonable"; was 4).
+ * A battle nobody steers plays a round in this many real seconds at its normal speed.
+ */
+export const ROUND_SECONDS = 6;
 
 /** Melee reach: adjacent is up to 2 m. */
 export const ADJACENT = 2;
@@ -208,13 +217,30 @@ export interface Fighter {
   drew: boolean;
   /** Left the fight (fled far enough). */
   gone?: boolean;
+  /** Gave up and was let be (their plea granted, or made to yield): out of the fight, weapons laid down. */
+  yielded?: boolean;
 }
+
+/**
+ * A sub-fight (B8c, the rules p. 90): the fighters in one melee, one side against one to four of another, and the side
+ * attacking in it this round. Everyone on one side of it shares the role.
+ */
+export interface Melee {
+  ids: string[];
+  /** The side attacking in it this round. */
+  attacker: number;
+  /** The round it opened (no retreat in that round). */
+  opened: number;
+}
+
+/** How many may stand against a lone fighter in one sub-fight (the rules: one against one to four). */
+export const MAX_AGAINST = 4;
 
 export interface Fight {
   round: number;
   fighters: Fighter[];
-  /** The melee, if one is open: which side attacks in it this round, and the round it opened. */
-  melee: { attacker: number; opened: number } | null;
+  /** The sub-fights open now (B8c): who is in each, which side attacks in it. Someone is in one at most. */
+  melees: Melee[];
   /** What lies on the ground (dropped weapons), where. */
   ground: (FightItem & { x: number; z: number })[];
   /** The side that won, once only one side can still fight (null: none yet). */
@@ -230,13 +256,14 @@ export interface Fight {
   /**
    * The side with the upper hand this round (`seizeInitiative`): the others declare what they mean to do first, and
    * this side chooses knowing it (the director: "if I get the upper hand I should know what the ones below me will
-   * attempt"). In a melee it is the attacking side; free, a Reaktion roll. Their side actions go first. Unset: both
-   * choose blind (nobody near enough for it to matter).
+   * attempt"). In a melee it is the attacking side (of the sub-fight the first fighter, the hero, is in). Their side
+   * actions go first. Unset: both choose blind.
    */
   upper?: number;
 }
 
-export type AttackTactic = 'standard' | 'quick' | 'powerful';
+/** `group`: a lone attacker against two or more, one roll against them all (−1D6, +1 fatigue). */
+export type AttackTactic = 'standard' | 'quick' | 'powerful' | 'group';
 export type DefenceTactic = 'standard' | 'defensive' | 'counter';
 
 /** What one fighter does this round. Anything left out is the default (stand, standard tactics). */
@@ -256,6 +283,8 @@ export interface Choice {
    */
   strikeWith?: DamageType;
   retreat?: boolean;
+  /** Which of the many a lone attacker strikes (B8c); left out, the nearest. Ignored with the group attack. */
+  target?: string;
   /** As the defender. */
   defend?: DefenceTactic;
   /**
@@ -292,7 +321,12 @@ export type LogLine =
   | { k: 'pickUp'; who: string; item: string }
   | { k: 'draw'; who: string; item: string }
   | { k: 'stow'; who: string; item: string }
-  | { k: 'open'; attacker: number; rolls: Roll[] }
+  /** A sub-fight opens between two (`ids`); Reaktion said which side attacks. */
+  | { k: 'open'; attacker: number; rolls: Roll[]; ids?: string[] }
+  /** Someone came into reach of a sub-fight and joined it on their side (no roll: they take their side's role). */
+  | { k: 'join'; who: string; foe: string }
+  /** Someone came into reach of a foe outnumbering one of their own and drew that foe off into a sub-fight of their own. */
+  | { k: 'split'; who: string; foe: string; attacker: number; rolls: Roll[] }
   /** Two reached for the same thing: Reaktion said who gets there first (`ids[0]` won). */
   | { k: 'race'; item: string; ids: string[]; rolls: Roll[] }
   | {
@@ -306,8 +340,11 @@ export type LogLine =
   }
   | { k: 'drop'; who: string; item: string; at: { x: number; z: number } }
   | { k: 'retreat'; who: string; to: { x: number; z: number } }
-  /** Roles swap: a counter, a plain defence that held, or a careful one that held by 10 or more (2 advantages). */
-  | { k: 'roles'; attacker: number; why?: 'counter' | 'held' | 'careful' }
+  /**
+   * Roles swap in a sub-fight (`ids`): a counter, a plain defence that held, a careful one that held by 10 or more (2
+   * advantages), or a lone attacker who struck one of the many (`turn`: the many strike back next).
+   */
+  | { k: 'roles'; attacker: number; why?: 'counter' | 'held' | 'careful' | 'turn'; ids?: string[] }
   /** A careful defence held, but not by 10 (2 advantages): they keep defending. `by`: how much it held by. */
   | { k: 'kept'; who: string; by: number }
   /** Knocked down earlier, they are back on their feet (the end of their next active phase). */
@@ -327,16 +364,36 @@ export interface RoundResult {
 
 /** Start a fight; nobody is in a melee yet (it opens when two foes stand within reach). */
 export function startFight(fighters: Fighter[]): Fight {
-  return { round: 1, fighters: structuredClone(fighters), melee: null, ground: [], winner: null };
+  return { round: 1, fighters: structuredClone(fighters), melees: [], ground: [], winner: null };
 }
 
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Still able to act: not knocked out, dying, dead or gone. */
-export const canAct = (f: Fighter): boolean => !f.injuries.out && !f.injuries.dead && !f.injuries.dying && !f.gone;
+/** Still able to act: not knocked out, dying, dead, gone or yielded. */
+export const canAct = (f: Fighter): boolean => !f.injuries.out && !f.injuries.dead && !f.injuries.dying && !f.gone && !f.yielded;
 
-/** Their foes still in the fight (the dead and the gone left out). */
-export const foesOf = (fight: Fight, f: Fighter) => fight.fighters.filter((o) => o.side !== f.side && !o.gone && !o.injuries.dead);
+/** Their foes still in the fight (the dead, the gone and those who yielded left out). */
+export const foesOf = (fight: Fight, f: Fighter) => fight.fighters.filter((o) => o.side !== f.side && !o.gone && !o.injuries.dead && !o.yielded);
+
+/** The sub-fight someone is in, or null (free). */
+export const meleeOf = (fight: Fight, id: string): Melee | null => fight.melees.find((m) => m.ids.includes(id)) ?? null;
+
+/** Their foes in the sub-fight they are in who can still act, nearest first (none: free). */
+export function meleeFoes(fight: Fight, f: Fighter): Fighter[] {
+  const m = meleeOf(fight, f.id);
+  if (!m) return [];
+  return m.ids.map((id) => fight.fighters.find((o) => o.id === id)!).filter((o) => o && o.side !== f.side && canAct(o)).sort((a, b) => dist(f, a) - dist(f, b));
+}
+
+/** Their friends in the same sub-fight (themselves included) who can still act. */
+const meleeSide = (fight: Fight, m: Melee, side: number): Fighter[] => m.ids.map((id) => fight.fighters.find((o) => o.id === id)!).filter((o) => o && o.side === side && canAct(o));
+
+/** Two or more of this side against one in this sub-fight: +1D6 on all Reaktion and skill rolls (the rules, p. 90). */
+export function outnumbers(fight: Fight, m: Melee, side: number): boolean {
+  const mine = meleeSide(fight, m, side).length;
+  const theirs = m.ids.filter((id) => { const o = fight.fighters.find((x) => x.id === id); return o && o.side !== side && canAct(o); }).length;
+  return mine >= 2 && theirs === 1;
+}
 
 /** The nearest foe who can still act (the one a lone fighter faces). */
 export function nearestFoe(fight: Fight, f: Fighter): Fighter | null {
@@ -367,7 +424,7 @@ const armsOf = (w: WeaponStats): ('left' | 'right')[] => (w.hands === 2 ? ['left
 const plus = (d: Dice, n: number): Dice => (n === 0 ? d : modify(d, n));
 
 /** Why a change of dice: a tactic, the weapon, picking up, armour's load, or an injury (`PenaltyWhy`). */
-export type ModWhy = 'quick' | 'powerful' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | PenaltyWhy;
+export type ModWhy = 'quick' | 'powerful' | 'group' | 'careful' | 'counter' | 'weak' | 'drew' | 'flexible' | 'fists' | 'weakWeapon' | 'load' | 'shield' | 'outnumber' | PenaltyWhy;
 
 /** A pool and where it came from: the skill (and its dice, or untrained), then every change in whole dice. */
 export interface PoolWhy {
@@ -391,53 +448,68 @@ function poolWhy(f: Fighter, skill: string, mods: PoolWhy['mods'], use: RollUse,
   return { skill, base, untrained, mods: all, dice: plus(start, change) };
 }
 
-/** The attack pool and why: the weapon's skill, the tactic, too little Physique, picking up this round, injuries. */
-export function attackWhy(f: Fighter, tactic: AttackTactic): PoolWhy {
+/**
+ * The attack pool and why: the weapon's skill, the tactic (a group attack −1D6, none with an Outmanoeuvring weapon),
+ * too little Physique, picking up this round, injuries; `outnumber`: two or more against one, +1D6.
+ */
+export function attackWhy(f: Fighter, tactic: AttackTactic, outnumber = false): PoolWhy {
   const w = weaponOf(f);
+  const tac: PoolWhy['mods'][number] = tactic === 'group'
+    ? { why: 'group', n: w.props.Utmanövrerande ? 0 : -1 }
+    : { why: tactic === 'powerful' ? 'powerful' : 'quick', n: tactic === 'quick' ? 1 : tactic === 'powerful' ? -1 : 0 };
   return poolWhy(f, w.skill, [
-    { why: tactic === 'powerful' ? 'powerful' : 'quick', n: tactic === 'quick' ? 1 : tactic === 'powerful' ? -1 : 0 },
+    tac,
     { why: 'weak', n: -w.weak },
     { why: 'drew', n: f.drew && !w.props.Snabbdragen ? -1 : 0 },
+    { why: 'outnumber', n: outnumber ? 1 : 0 },
   ], { kind: 'combat', arms: armsOf(w) });
 }
 
-export const attackPool = (f: Fighter, tactic: AttackTactic): Dice => attackWhy(f, tactic).dice;
+export const attackPool = (f: Fighter, tactic: AttackTactic, outnumber = false): Dice => attackWhy(f, tactic, outnumber).dice;
 
 /**
  * Every way someone can defend against this attacker with this tactic, and its pool: parry with the weapon (fists at
  * −2D6 against a weapon; a Weak weapon −1D6), block with a shield (its melee bonus), or dodge (Undvika, less the load
  * of what they wear; never a counter). A Flexible weapon takes 1D6 off a parry or a block.
  */
-export function defenceOptions(f: Fighter, against: WeaponStats, tactic: DefenceTactic): { how: Exclude<Defence, 'none'>; dice: Dice; why: PoolWhy }[] {
+export function defenceOptions(f: Fighter, against: WeaponStats, tactic: DefenceTactic, outnumber = false): { how: Exclude<Defence, 'none'>; dice: Dice; why: PoolWhy }[] {
   const tac = { why: (tactic === 'counter' ? 'counter' : 'careful') as ModWhy, n: tactic === 'defensive' ? 1 : tactic === 'counter' ? -1 : 0 };
   const flexible = { why: 'flexible' as ModWhy, n: against.props.Böjlig ? -1 : 0 };
   const drew = { why: 'drew' as ModWhy, n: f.drew ? -1 : 0 };
+  const many = { why: 'outnumber' as ModWhy, n: outnumber ? 1 : 0 };
   const w = weaponOf(f);
   const options: { how: Exclude<Defence, 'none'>; why: PoolWhy }[] = [];
   options.push({ how: 'parry', why: poolWhy(f, w.skill, [tac, { why: 'weak', n: -w.weak }, flexible, drew,
-    { why: 'fists', n: w.unarmed && !against.unarmed ? -2 : 0 }, { why: 'weakWeapon', n: w.props.Svag && !against.unarmed ? -1 : 0 }], { kind: 'combat', arms: armsOf(w) }) });
-  if (f.shield?.shield) options.push({ how: 'block', why: poolWhy(f, 'Sköld', [tac, flexible, drew], { kind: 'combat', arms: ['left'] }, f.shield.shield.melee) });
-  if (tactic !== 'counter') options.push({ how: 'dodge', why: poolWhy(f, 'Undvika', [tac, { why: 'load', n: -f.loadDice }, drew], { kind: 'movement' }) });
+    { why: 'fists', n: w.unarmed && !against.unarmed ? -2 : 0 }, { why: 'weakWeapon', n: w.props.Svag && !against.unarmed ? -1 : 0 }, many], { kind: 'combat', arms: armsOf(w) }) });
+  if (f.shield?.shield) options.push({ how: 'block', why: poolWhy(f, 'Sköld', [tac, flexible, drew, many], { kind: 'combat', arms: ['left'] }, f.shield.shield.melee) });
+  if (tactic !== 'counter') options.push({ how: 'dodge', why: poolWhy(f, 'Undvika', [tac, { why: 'load', n: -f.loadDice }, drew, many], { kind: 'movement' }) });
   return options.map((o) => ({ how: o.how, dice: o.why.dice, why: o.why }));
 }
 
 /** How someone defends against this attacker: the way they chose, if they can, else the best (by its average). */
-export function defencePool(f: Fighter, against: WeaponStats, tactic: DefenceTactic, chosen?: Defence): { how: Defence; dice: Dice; why: PoolWhy } {
-  const options = defenceOptions(f, against, tactic);
+export function defencePool(f: Fighter, against: WeaponStats, tactic: DefenceTactic, chosen?: Defence, outnumber = false): { how: Defence; dice: Dice; why: PoolWhy } {
+  const options = defenceOptions(f, against, tactic, outnumber);
   return options.find((o) => o.how === chosen) ?? options.reduce((a, b) => (poolMean(b.dice) > poolMean(a.dice) ? b : a));
 }
 
-/** Tactic fatigue (never a shock roll): quick +1 (none with a Quick weapon), powerful +2; defensive or counter +1. */
+/** Tactic fatigue (never a shock roll): quick +1 (none with a Quick weapon), powerful +2, group +1; defensive or counter +1. */
 export function tacticFatigue(attack: AttackTactic | null, defence: DefenceTactic | null, w: WeaponStats): number {
   let n = 0;
   if (attack === 'quick' && !w.props.Snabb) n += 1;
   if (attack === 'powerful') n += 2;
+  if (attack === 'group') n += 1;
   if (defence === 'defensive' || defence === 'counter') n += 1;
   return n;
 }
 
-/** The tactics a fighter may take with what they hold (an Unwieldy weapon can't strike quick). */
-export const attackTactics = (f: Fighter): AttackTactic[] => (weaponOf(f).props.Otymplig ? ['standard', 'powerful'] : ['standard', 'quick', 'powerful']);
+/**
+ * The tactics a fighter may take with what they hold (an Unwieldy weapon can't strike quick); the group attack only
+ * against two or more (`foes`: how many they face in their sub-fight).
+ */
+export function attackTactics(f: Fighter, foes = 1): AttackTactic[] {
+  const out: AttackTactic[] = weaponOf(f).props.Otymplig ? ['standard', 'powerful'] : ['standard', 'quick', 'powerful'];
+  return foes >= 2 ? [...out, 'group'] : out;
+}
 
 /** Worn armour on a part against a type, unless torn off there; base armour always. Brawl counts as crush. */
 function armourAgainst(f: Fighter, part: BodyPart, type: DamageType, piercing: number): number {
@@ -568,9 +640,10 @@ function higher(a: Fighter, b: Fighter, ra: Roll, rb: Roll, rng: Rng): number {
  * attacks) or two reach for the same thing (the director, 2026-11-06: the roll belongs to the meeting, not to the
  * run towards it). Sets `Fight.upper`.
  */
-export function seizeInitiative(before: Fight): RoundResult {
+export function seizeInitiative(before: Fight, focus?: string): RoundResult {
   const fight: Fight = structuredClone(before);
-  if (fight.winner === null && fight.upper === undefined && fight.melee) fight.upper = fight.melee.attacker;
+  const m = meleeOf(fight, focus ?? fight.fighters[0]?.id ?? '');
+  if (fight.winner === null && fight.upper === undefined && m) fight.upper = m.attacker;
   return { fight, log: [] };
 }
 
@@ -594,22 +667,36 @@ export function moreDamage(adv: number, dangerous: boolean): Dice {
   return { n: Math.floor((2 * adv) / 4), mod: (2 * adv) % 4 };
 }
 
-/** One blow, attack against defence, and the damage if it lands. */
-function strike(fight: Fight, a: Fighter, d: Fighter, tactic: AttackTactic, defence: DefenceTactic, rules: FightRules, rng: Rng, log: LogLine[], defendWith?: Defence, strikeWith?: DamageType): { hit: boolean; margin: number } {
+/** A defence already rolled, held against several blows in one phase (the rules: one defence roll counts for the whole phase). */
+interface Rolled { roll: Roll | null; how: Defence; why?: PoolWhy }
+
+/**
+ * One blow, attack against defence, and the damage if it lands. `atkUp`/`defUp`: that side outnumbers in the sub-fight
+ * (+1D6). `def`: a defence already rolled this phase, held against this blow too; `atk`: an attack already rolled (a
+ * group attack, one roll against them all). Returns whether it hit, by how much, and the defence (to hold again).
+ */
+function strike(
+  fight: Fight, a: Fighter, d: Fighter, tactic: AttackTactic, defence: DefenceTactic, rules: FightRules, rng: Rng, log: LogLine[],
+  o: { defendWith?: Defence; strikeWith?: DamageType; atkUp?: boolean; defUp?: boolean; def?: Rolled; atk?: { roll: Roll; why: PoolWhy } } = {},
+): { hit: boolean; margin: number; def: Rolled; atk: { roll: Roll; why: PoolWhy } } {
   const w = weaponOf(a);
-  const { type, dice } = damageWith(w, strikeWith);
-  const atkWhy = attackWhy(a, tactic);
-  const atk = rollOpen(atkWhy.dice, rng, 'Attack');
+  const { type, dice } = damageWith(w, o.strikeWith);
+  const atkWhy = o.atk?.why ?? attackWhy(a, tactic, o.atkUp);
+  const atk = o.atk?.roll ?? rollOpen(atkWhy.dice, rng, 'Attack');
   const whereRoll = rollTable(10, rng, 'Where');
-  const dp = defencePool(d, w, defence, defendWith);
-  const def = canAct(d) ? rollOpen(dp.dice, rng, 'Defence') : null;
+  let rolled = o.def;
+  if (!rolled) {
+    const dp = defencePool(d, w, defence, o.defendWith, o.defUp);
+    rolled = canAct(d) ? { roll: rollOpen(dp.dice, rng, 'Defence'), how: dp.how, why: dp.why } : { roll: null, how: 'none' };
+  }
+  const def = rolled.roll;
   const defTotal = def?.total ?? 0;
   const hit = atk.total >= defTotal; // a tie goes to the attacker
   const margin = atk.total - defTotal;
   const adv = hit ? advantages(margin) : 0;
   const line: Extract<LogLine, { k: 'attack' }> = {
-    k: 'attack', who: a.id, target: d.id, tactic, defence, how: def ? dp.how : 'none', attack: atk, attackWhy: atkWhy, defend: def,
-    ...(def ? { defendWhy: dp.why } : {}), hit, advantages: adv, with: type,
+    k: 'attack', who: a.id, target: d.id, tactic, defence, how: def ? rolled.how : 'none', attack: atk, attackWhy: atkWhy, defend: def,
+    ...(def && rolled.why ? { defendWhy: rolled.why } : {}), hit, advantages: adv, with: type,
   };
   if (hit) {
     const tacticDice = tactic === 'quick' ? -1 : tactic === 'powerful' ? 2 + (w.props.Kraftfull ? 1 : 0) : 0;
@@ -636,7 +723,7 @@ function strike(fight: Fight, a: Fighter, d: Fighter, tactic: AttackTactic, defe
       if (arms.length) dropFrom(fight, d, arms, rng, log);
     }
   } else log.push(line);
-  return { hit, margin };
+  return { hit, margin, def: rolled, atk: { roll: atk, why: atkWhy } };
 }
 
 /** Who attacks next round, after the defender's tactic and the result (p. 89). */
@@ -652,17 +739,77 @@ function winnerOf(fight: Fight): number | null {
   return sides.size === 1 ? [...sides][0] : sides.size === 0 ? -1 : null;
 }
 
+const byId = (fight: Fight, id: string): Fighter | undefined => fight.fighters.find((f) => f.id === id);
+
 /**
- * Play one round from everyone's choices (by fighter id). Side actions first (moving, picking up), then a melee opens
- * if two foes stand within reach (Reaktion, the higher attacks), then the attacker's main action (an attack against
- * the defender's tactic, or a retreat), then the end of the phase for everyone (bleeding, the shock roll), and short
- * effects from before this phase wear off. Returns the new fight and the log.
+ * Open a sub-fight between two who came into reach: both roll Reaktion (Reach X: +X D6), the higher's side attacks.
  */
-export function resolveRound(before: Fight, choices: Record<string, Choice>, rules: FightRules, rng: Rng, opts: { pauseOnOpen?: boolean } = {}): RoundResult {
+function openMelee(fight: Fight, a: Fighter, b: Fighter, rng: Rng, focus?: string): { melee: Melee; rolls: Roll[] } {
+  // Whoever won this round's upper hand already (the focus's, `seizeInitiative`) has it as blades cross: no roll.
+  const won = (a.id === focus || b.id === focus) && a.side !== b.side ? [a, b].find((f) => f.side === fight.upper) : undefined;
+  const rolls = won ? [] : [reactionRoll(a, rng), reactionRoll(b, rng)];
+  const first = won ? (won === a ? 1 : -1) : higher(a, b, rolls[0], rolls[1], rng);
+  const melee: Melee = { ids: [a.id, b.id], attacker: (first > 0 ? a : b).side, opened: fight.round };
+  fight.melees.push(melee);
+  return { melee, rolls };
+}
+
+/**
+ * Who comes into reach of whom, after the moves (B8c, the rules pp. 90–91), in the order given (the side with the
+ * upper hand first). A free fighter in reach of a foe already in a sub-fight joins it on their side's role, no roll,
+ * if their side is the many there (or it is one against one) and fewer than four; if their side is the lone one there,
+ * they draw that foe off into a new sub-fight of their own (Reaktion). In reach only of free foes, they open a new one
+ * with the nearest (Reaktion). Returns the sub-fights opened or joined.
+ */
+function meetAll(fight: Fight, order: Fighter[], rng: Rng, log: LogLine[], focus?: string): Melee[] {
+  const touched: Melee[] = [];
+  for (const f of order) {
+    if (!canAct(f) || meleeOf(fight, f.id)) continue;
+    const near = fight.fighters.filter((o) => o.side !== f.side && canAct(o) && dist(f, o) <= ADJACENT).sort((a, b) => dist(f, a) - dist(f, b));
+    if (!near.length) continue;
+    let done = false;
+    for (const o of near) {
+      const m = meleeOf(fight, o.id);
+      if (!m) continue;
+      const mine = meleeSide(fight, m, f.side).length;
+      const theirs = meleeSide(fight, m, o.side).length;
+      if (theirs === 1 && mine < MAX_AGAINST) {
+        m.ids.push(f.id);
+        log.push({ k: 'join', who: f.id, foe: o.id });
+        touched.push(m);
+        done = true;
+        break;
+      }
+      if (theirs >= 2) {
+        m.ids = m.ids.filter((id) => id !== o.id);
+        const { melee, rolls } = openMelee(fight, f, o, rng, focus);
+        log.push({ k: 'split', who: f.id, foe: o.id, attacker: melee.attacker, rolls });
+        touched.push(melee);
+        done = true;
+        break;
+      }
+    }
+    if (done) continue;
+    const o = near.find((x) => !meleeOf(fight, x.id));
+    if (!o) continue;
+    const { melee, rolls } = openMelee(fight, f, o, rng, focus);
+    log.push({ k: 'open', attacker: melee.attacker, rolls, ids: [f.id, o.id] });
+    touched.push(melee);
+  }
+  return touched;
+}
+
+/**
+ * Play one round from everyone's choices (by fighter id). Side actions first (moving, picking up), then sub-fights open
+ * or are joined where foes stand within reach, then the attackers' main actions in each (an attack against the
+ * defenders' tactic, or a retreat), then the end of the phase for everyone (bleeding, the shock roll), and short effects
+ * from before this phase wear off. Returns the new fight and the log. `pauseOnOpen`: stop the round when a sub-fight
+ * opens or is joined with `focus` (default the first fighter, the hero) in it, so they can choose in their role.
+ */
+export function resolveRound(before: Fight, choices: Record<string, Choice>, rules: FightRules, rng: Rng, opts: { pauseOnOpen?: boolean; focus?: string } = {}): RoundResult {
   const fight: Fight = structuredClone(before);
   const log: LogLine[] = [];
   const shortBefore = new Map(fight.fighters.map((f) => [f.id, f.injuries.short.length]));
-  const inMelee = (f: Fighter) => !!fight.melee && canAct(f);
   // The second half of a round that paused when blades crossed: side actions and the opening are done.
   const resumed = !!fight.midRound;
   delete fight.midRound;
@@ -710,39 +857,32 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
         f.belt = [...(f.belt ?? []), item];
         log.push({ k: 'stow', who: f.id, item: item.id });
       }
-    } else if (c.move && !inMelee(f)) moving.push({ f, to: c.move, run: !!c.move.run });
+    } else if (c.move && !meleeOf(fight, f.id)) moving.push({ f, to: c.move, run: !!c.move.run });
   }
   if (moving.length) moveAll(fight, moving, rules, rng, log);
 
-  // A melee opens when two foes who can act stand within reach.
-  if (!fight.melee) {
-    const able = fight.fighters.filter(canAct);
-    const pair = able.flatMap((a) => able.filter((b) => b.side > a.side && dist(a, b) <= ADJACENT).map((b) => [a, b] as const))[0];
-    if (pair) {
-      // Whoever won this round's Reaktion roll already (`seizeInitiative`) has the upper hand as blades cross.
-      const won = pair.find((f) => f.side === fight.upper);
-      const rolls = won ? [] : pair.map((f) => reactionRoll(f, rng));
-      const first = won ? (won === pair[0] ? 1 : -1) : higher(pair[0], pair[1], rolls[0], rolls[1], rng);
-      fight.melee = { attacker: (first > 0 ? pair[0] : pair[1]).side, opened: fight.round };
-      fight.upper = fight.melee.attacker;
-      log.push({ k: 'open', attacker: fight.melee.attacker, rolls });
-      // Now each side knows its role: the page may stop here to let the player choose a tactic (the director: "my
-      // first move, I cannot choose what type of strike"); the round goes on from here when called again.
-      if (opts.pauseOnOpen) {
-        fight.midRound = true;
-        return { fight, log };
-      }
+  // Sub-fights open, or are joined, where foes stand within reach.
+  if (!resumed) {
+    const focus = opts.focus ?? fight.fighters[0]?.id;
+    const touched = meetAll(fight, order, rng, log, focus);
+    const mine = touched.find((m) => m.ids.includes(focus));
+    if (mine) fight.upper = mine.attacker;
+    // Now each side knows its role: the page may stop here to let the player choose a tactic (the director: "my
+    // first move, I cannot choose what type of strike"); the round goes on from here when called again.
+    if (opts.pauseOnOpen && mine) {
+      fight.midRound = true;
+      return { fight, log };
     }
   }
 
-  // A plea to yield (the director: a way to give up): the pleader's main action. Granted, the fight is over, the foe
-  // the winner, and no blow falls this round; refused, a defender still defends, an attacker has lost their blow.
+  // A plea to yield (the director: a way to give up): the pleader's main action. Granted, they are out of the fight,
+  // their weapons laid down, and no blow falls on them; refused, a defender still defends, an attacker has lost their blow.
   for (const f of fight.fighters) {
     const p = choices[f.id]?.plead;
     if (!p || !canAct(f) || fight.winner !== null) continue;
     const roll = rollTest(p.dice, p.difficulty, rng, 'Plea');
     log.push({ k: 'plead', who: f.id, roll, granted: !!roll.success });
-    const foe = nearestFoe(fight, f);
+    const foe = meleeFoes(fight, f)[0] ?? nearestFoe(fight, f);
     if (roll.success && foe) yieldTo(fight, f, foe.side, rng, log);
   }
   // Making the foe yield: the same, the other way round.
@@ -750,52 +890,106 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
     const p = choices[f.id]?.demand;
     if (!p || !canAct(f) || fight.winner !== null) continue;
     const roll = rollTest(p.dice, p.difficulty, rng, 'Demand');
-    const foe = nearestFoe(fight, f);
+    const foe = meleeFoes(fight, f)[0] ?? nearestFoe(fight, f);
     log.push({ k: 'demand', who: f.id, target: foe?.id ?? '', roll, granted: !!roll.success });
     if (roll.success && foe) yieldTo(fight, foe, f.side, rng, log);
   }
 
-  // The main action: the attacking side strikes (or retreats); someone knocked out can be given the mercy stroke.
-  let nextAttacker: number | null = fight.melee?.attacker ?? null;
-  let swapWhy: 'counter' | 'held' | 'careful' | undefined;
+  // The mercy stroke (p. 101): someone knocked out can't defend, and it is given to kill (reading: it does).
+  const busy = new Set<string>();
   for (const a of fight.fighters) {
-    if (!canAct(a) || fight.spared) continue;
     const c = choices[a.id] ?? {};
-    if (c.plead || c.demand) continue;
-    if (c.mercy) {
-      const v = fight.fighters.find((f) => f.id === c.mercy);
-      // The mercy stroke (p. 101): someone knocked out can't defend, and it is given to kill (reading: it does).
-      if (v && !v.injuries.dead && (v.injuries.out || v.injuries.dying) && dist(a, v) <= ADJACENT + 0.5) {
-        v.injuries = { ...v.injuries, dead: true };
-        log.push({ k: 'mercy', who: a.id, target: v.id });
+    if (!canAct(a) || !c.mercy) continue;
+    busy.add(a.id);
+    const v = byId(fight, c.mercy);
+    if (v && !v.injuries.dead && (v.injuries.out || v.injuries.dying) && dist(a, v) <= ADJACENT + 0.5) {
+      v.injuries = { ...v.injuries, dead: true };
+      log.push({ k: 'mercy', who: a.id, target: v.id });
+    }
+  }
+
+  // The main action in each sub-fight: its attackers strike (or retreat).
+  const next = new Map<Melee, { side: number; why?: 'counter' | 'held' | 'careful' | 'turn' }>();
+  for (const m of [...fight.melees]) {
+    if (fight.winner !== null && fight.spared) break;
+    const attackers = meleeSide(fight, m, m.attacker).filter((a) => !busy.has(a.id) && !choices[a.id]?.plead && !choices[a.id]?.demand);
+    const defenders = m.ids.map((id) => byId(fight, id)!).filter((d) => d && d.side !== m.attacker && canAct(d));
+    if (!attackers.length || !defenders.length) continue;
+    // Breaking off (not in the round it opened, not while down): step back out of the sub-fight.
+    const striking: Fighter[] = [];
+    for (const a of attackers) {
+      const c = choices[a.id] ?? {};
+      if (c.retreat && m.opened !== fight.round && !a.injuries.short.includes('fall') && !grounded(a.injuries)) {
+        const d = defenders.slice().sort((x, y) => dist(a, x) - dist(a, y))[0];
+        const away = dist(a, d) || 1;
+        a.x += ((a.x - d.x) / away) * WALK;
+        a.z += ((a.z - d.z) / away) * WALK;
+        m.ids = m.ids.filter((id) => id !== a.id);
+        log.push({ k: 'retreat', who: a.id, to: { x: a.x, z: a.z } });
+      } else striking.push(a);
+    }
+    if (!striking.length) continue;
+    const atkUp = outnumbers(fight, m, m.attacker);
+    const defUp = outnumbers(fight, m, defenders[0].side);
+    const tacticOf = (a: Fighter, foes: number): AttackTactic => {
+      const t = choices[a.id]?.attack;
+      return t && attackTactics(a, foes).includes(t) ? t : 'standard';
+    };
+    const defTactic = (d: Fighter): DefenceTactic => choices[d.id]?.defend ?? 'standard';
+    const tire = (f: Fighter, n: number, why: FatigueWhy) => {
+      if (!n) return;
+      f.injuries = structuredClone(f.injuries);
+      addFatigue(f.injuries, n, why);
+    };
+    const defFatigue = (d: Fighter) => {
+      const t = defTactic(d);
+      if (t !== 'standard' && canAct(d)) tire(d, tacticFatigue(null, t, weaponOf(d)), t === 'defensive' ? 'careful' : 'counter');
+    };
+    const swapWhy = (t: DefenceTactic) => (t === 'counter' ? 'counter' : t === 'defensive' ? 'careful' : 'held');
+
+    if (striking.length === 1 && defenders.length >= 2) {
+      // Alone against several: strike one of them (the others don't roll; the many strike back next round), or all of
+      // them with the group attack (one roll against each defence; any that holds turns the roles).
+      const a = striking[0], c = choices[a.id] ?? {};
+      const tactic = tacticOf(a, defenders.length);
+      if (tactic === 'group') {
+        let atk: { roll: Roll; why: PoolWhy } | undefined;
+        let turned: DefenceTactic | null = null;
+        for (const d of defenders) {
+          const r = strike(fight, a, d, tactic, defTactic(d), rules, rng, log, { defendWith: choices[d.id]?.defendWith, strikeWith: c.strikeWith, atk, defUp });
+          atk = r.atk;
+          defFatigue(d);
+          if (swaps(defTactic(d), r.hit, r.margin)) turned ??= defTactic(d);
+        }
+        if (turned) next.set(m, { side: defenders[0].side, why: swapWhy(turned) });
+      } else {
+        const d = defenders.find((x) => x.id === c.target) ?? defenders.slice().sort((x, y) => dist(a, x) - dist(a, y))[0];
+        strike(fight, a, d, tactic, defTactic(d), rules, rng, log, { defendWith: choices[d.id]?.defendWith, strikeWith: c.strikeWith, defUp });
+        defFatigue(d);
+        next.set(m, { side: d.side, why: 'turn' });
       }
-      continue;
-    }
-    if (!fight.melee || a.side !== fight.melee.attacker) continue;
-    const d = nearestFoe(fight, a);
-    if (!d || dist(a, d) > ADJACENT + 0.5) continue;
-    if (c.retreat && fight.melee.opened !== fight.round && !a.injuries.short.includes('fall') && !grounded(a.injuries)) {
-      const away = dist(a, d) || 1;
-      a.x += ((a.x - d.x) / away) * WALK;
-      a.z += ((a.z - d.z) / away) * WALK;
-      fight.melee = null;
-      nextAttacker = null;
-      log.push({ k: 'retreat', who: a.id, to: { x: a.x, z: a.z } });
-      break;
-    }
-    const tactic = c.attack && attackTactics(a).includes(c.attack) ? c.attack : 'standard';
-    const defence = (choices[d.id] ?? {}).defend ?? 'standard';
-    const dTactic: DefenceTactic = canAct(d) ? defence : 'standard';
-    const { hit, margin } = strike(fight, a, d, tactic, dTactic, rules, rng, log, (choices[d.id] ?? {}).defendWith, (choices[a.id] ?? {}).strikeWith);
-    a.injuries = structuredClone(a.injuries);
-    if (tactic !== 'standard') addFatigue(a.injuries, tacticFatigue(tactic, null, weaponOf(a)), tactic);
-    if (canAct(d)) {
-      d.injuries = structuredClone(d.injuries);
-      if (dTactic !== 'standard') addFatigue(d.injuries, tacticFatigue(null, dTactic, weaponOf(d)), dTactic === 'defensive' ? 'careful' : 'counter');
-      if (swaps(dTactic, hit, margin)) {
-        nextAttacker = d.side;
-        swapWhy = dTactic === 'counter' ? 'counter' : dTactic === 'defensive' ? 'careful' : 'held';
-      } else if (dTactic === 'defensive' && !hit) log.push({ k: 'kept', who: d.id, by: -margin });
+      if (tactic !== 'standard') tire(a, tacticFatigue(tactic, null, weaponOf(a)), tactic);
+    } else {
+      // One against one, or several against one: one defence roll holds against every blow; the highest attack
+      // decides whether the roles turn.
+      const d = defenders[0];
+      const dT: DefenceTactic = canAct(d) ? defTactic(d) : 'standard';
+      let def: Rolled | undefined;
+      let best: { hit: boolean; margin: number } | null = null;
+      for (const a of striking) {
+        if (!canAct(d)) break;
+        const c = choices[a.id] ?? {};
+        const tactic = tacticOf(a, 1);
+        const r = strike(fight, a, d, tactic, dT, rules, rng, log, { defendWith: choices[d.id]?.defendWith, strikeWith: c.strikeWith, atkUp, def });
+        def = r.def;
+        if (!best || r.margin > best.margin) best = { hit: r.hit, margin: r.margin };
+        if (tactic !== 'standard') tire(a, tacticFatigue(tactic, null, weaponOf(a)), tactic);
+      }
+      if (canAct(d) && best) {
+        defFatigue(d);
+        if (swaps(dT, best.hit, best.margin)) next.set(m, { side: d.side, why: swapWhy(dT) });
+        else if (dT === 'defensive' && !best.hit) log.push({ k: 'kept', who: d.id, by: -best.margin });
+      }
     }
   }
 
@@ -810,14 +1004,19 @@ export function resolveRound(before: Fight, choices: Record<string, Choice>, rul
     if (end.injuries.short.includes('fall') && !short.includes('fall') && canAct(f)) log.push({ k: 'rise', who: f.id });
   }
 
-  // The melee goes on (or ends with no one left in it); roles for the next round.
-  if (fight.melee) {
-    const stillIn = fight.fighters.filter(canAct);
-    const engaged = stillIn.some((a) => stillIn.some((b) => b.side !== a.side && dist(a, b) <= ADJACENT + 0.5));
-    if (!engaged) fight.melee = null;
-    else if (nextAttacker !== null && nextAttacker !== fight.melee.attacker) {
-      fight.melee = { ...fight.melee, attacker: nextAttacker };
-      log.push({ k: 'roles', attacker: nextAttacker, ...(swapWhy ? { why: swapWhy } : {}) });
+  // The sub-fights go on (with those still able and in reach of a foe in them), or end; roles for the next round.
+  for (const m of [...fight.melees]) {
+    let ids = m.ids.filter((id) => { const f = byId(fight, id); return !!f && canAct(f); });
+    ids = ids.filter((id) => { const f = byId(fight, id)!; return ids.some((o) => { const g = byId(fight, o)!; return g.side !== f.side && dist(f, g) <= ADJACENT + 0.5; }); });
+    m.ids = ids;
+    if (new Set(ids.map((id) => byId(fight, id)!.side)).size < 2) {
+      fight.melees.splice(fight.melees.indexOf(m), 1);
+      continue;
+    }
+    const n = next.get(m);
+    if (n && n.side !== m.attacker) {
+      m.attacker = n.side;
+      log.push({ k: 'roles', attacker: n.side, ...(n.why ? { why: n.why } : {}), ids: [...m.ids] });
     }
   }
   delete fight.upper;
@@ -836,10 +1035,9 @@ export const fightOn = (f: Fight): boolean => f.winner === null;
 /** Who the fighter would be fighting in melee this round, and in which role. */
 export function roleOf(fight: Fight, id: string): 'attacker' | 'defender' | 'free' {
   const f = fight.fighters.find((x) => x.id === id);
-  if (!f || !fight.melee || !canAct(f)) return 'free';
-  const foe = nearestFoe(fight, f);
-  if (!foe || dist(f, foe) > ADJACENT + 0.5) return 'free';
-  return fight.melee.attacker === f.side ? 'attacker' : 'defender';
+  const m = meleeOf(fight, id);
+  if (!f || !m || !canAct(f)) return 'free';
+  return m.attacker === f.side ? 'attacker' : 'defender';
 }
 
 /** Metres between two fighters. */
@@ -889,13 +1087,15 @@ export function demandDifficulty(fight: Fight, demander: string, style: { spare:
 }
 
 /**
- * Yielding: the fight is over, the other side has won, and the one who yielded lays down what they hold (the
- * director: giving up is no cheap way out of a bad spot). It lies on the ground for the winner.
+ * Yielding: the one who yielded is out of the fight and lays down what they hold (the director: giving up is no cheap
+ * way out of a bad spot); it lies on the ground for the winner. With nobody else left on their side the fight is over
+ * and `winner` has won (in a battle the others fight on, B8c).
  */
 function yieldTo(fight: Fight, f: Fighter, winner: number, rng: Rng, log: LogLine[]): void {
-  fight.winner = winner;
+  f.yielded = true;
   fight.spared = f.id;
-  fight.melee = null;
+  for (const m of fight.melees) m.ids = m.ids.filter((id) => id !== f.id);
+  fight.melees = fight.melees.filter((m) => new Set(m.ids.map((id) => byId(fight, id)?.side)).size >= 2);
   delete fight.offer;
   for (const slot of ['weapon', 'shield'] as const) {
     const item = f[slot];
@@ -905,7 +1105,11 @@ function yieldTo(fight: Fight, f: Fighter, winner: number, rng: Rng, log: LogLin
     f[slot] = null;
     log.push({ k: 'drop', who: f.id, item: item.id, at });
   }
-  log.push({ k: 'over', winner });
+  const w = winnerOf(fight) ?? null;
+  if (w !== null && fight.winner === null) {
+    fight.winner = w === -1 ? winner : w;
+    log.push({ k: 'over', winner: fight.winner });
+  }
 }
 
 /**

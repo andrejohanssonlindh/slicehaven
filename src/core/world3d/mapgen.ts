@@ -74,6 +74,8 @@ export interface MapPerson extends PersonSpec {
   home?: string;
   /** How they fight: a fighting style's id (`content/combat/styles/`); left out, the one for their kind. */
   fights?: string;
+  /** The band they belong to (`MapSpec.bands`, B8c): its foes are theirs, and a battle starts when one sees another. */
+  band?: string;
   /** Where they start: a place's name, or a spot (default: outside their home's door, else the first place their schedule names). */
   at?: string | XZ;
   does: DoEntry[];
@@ -98,6 +100,12 @@ export type PlaceSpec =
   | { path: XZ[]; loop?: boolean }
   | { road: number; from?: number; to?: number }
   | { around: Area; margin?: number };
+
+/** A band of people (`MapSpec.bands`): its foes, and a name to show ("the Reeve's men"). */
+export interface BandSpec {
+  foes: string[];
+  name?: string;
+}
 
 /** Something that happens: every day between two hours, or (without `hours`) only when a script starts it. */
 export interface MapEvent {
@@ -223,6 +231,11 @@ export interface MapSpec {
   events?: MapEvent[];
   /** How the place weighs what is done in it: a culture's id (`content/cultures/`, plan B3c). Left out: the default one. */
   culture?: string;
+  /**
+   * Bands of people at odds (B8c): by name, the bands each is the foe of (foes both ways, said once is enough), and
+   * what they are called. People join one with `band`. When one of a band sees one of its foes, a battle starts.
+   */
+  bands?: Record<string, BandSpec>;
   /** Notes pinned to the map by whoever is making it (the director or Claude, in the map maker): the game ignores them. */
   notes?: MapNote[];
 }
@@ -252,6 +265,8 @@ export interface CompiledMap {
   events: MapEvent[];
   /** The culture the map names (`MapSpec.culture`), or null for the default. */
   culture: string | null;
+  /** The bands at odds (`MapSpec.bands`), with foes made both ways. */
+  bands: Record<string, BandSpec>;
   /** Everything that did not work out: a thing that would not fit, a house in the lake, an unreachable door. Empty for a good map. */
   problems: string[];
 }
@@ -375,11 +390,11 @@ export interface CompileOptions {
 
 /** The keys each part of a map may have: anything else is a typo, and is reported. */
 const KEYS = {
-  map: ['name', 'about', 'seed', 'size', 'roads', 'lake', 'rivers', 'mud', 'doorMud', 'houses', 'rules', 'wild', 'trees', 'props', 'hero', 'people', 'places', 'events', 'culture', 'notes'],
+  map: ['name', 'about', 'seed', 'size', 'roads', 'lake', 'rivers', 'mud', 'doorMud', 'houses', 'rules', 'wild', 'trees', 'props', 'hero', 'people', 'places', 'events', 'culture', 'bands', 'notes'],
   house: ['id', 'room', 'size', 'roof', 'walls', 'wallH', 'seed', 'plan', 'torch', 'at'],
   at: ['x', 'z', 'rot', 'road', 'm', 't', 'side', 'gap'],
   wild: ['trees', 'mix', 'shrubs', 'boulders', 'grain', 'area'],
-  person: ['id', 'is', 'seed', 'look', 'home', 'at', 'does', 'level'],
+  person: ['id', 'is', 'seed', 'look', 'home', 'at', 'does', 'level', 'fights', 'band'],
   place: ['at', 'face', 'area', 'path', 'loop', 'road', 'from', 'to', 'around', 'margin'],
   event: ['id', 'hours'],
   note: ['id', 'at', 'text', 'r', 'by', 'done'],
@@ -553,6 +568,17 @@ export function compileMap(spec: MapSpec, things: Things, opts: CompileOptions =
   for (const e of events) strayKeys(e, KEYS.event, `event ${e.id}`, problem);
   if (new Set(events.map((e) => e.id)).size !== events.length) problem('two events share an id');
 
+  // Bands at odds: every foe named is a band; foes are made both ways.
+  const bands: Record<string, BandSpec> = {};
+  for (const [name, b] of Object.entries(spec.bands ?? {})) {
+    strayKeys(b, ['foes', 'name'], `band ${name}`, problem);
+    bands[name] = { ...b, foes: [...(b.foes ?? [])] };
+  }
+  for (const [name, b] of Object.entries(bands)) for (const f of b.foes) {
+    if (!bands[f]) problem(`band ${name}: no band called ${f} to be the foe of`);
+    else if (!bands[f].foes.includes(name)) bands[f].foes.push(name);
+  }
+
   // The people: every one a person the kinds know, with a schedule that names only what there is, and a place to start.
   const cast: CastMember[] = [];
   const houseIds = new Set(ctx.houses.map((h) => h.id));
@@ -564,6 +590,7 @@ export function compileMap(spec: MapSpec, things: Things, opts: CompileOptions =
     if (p.level !== undefined && !PERSON_LEVELS.includes(p.level)) problems.push(`person ${p.id}: no level called ${String(p.level)} (${PERSON_LEVELS.join(', ')})`);
     if (cast.some((c) => c.id === p.id)) problems.push(`two people are called ${p.id}`);
     if (p.home && !houseIds.has(p.home)) problems.push(`person ${p.id}: no house ${p.home} to live in`);
+    if (p.band !== undefined && !bands[p.band]) problems.push(`person ${p.id}: no band called ${p.band}`);
     if (opts.behaviours) for (const s of scheduleProblems(p.does ?? [], opts.behaviours, places, houseIds)) problems.push(`person ${p.id}: ${s}`);
     // Where they start: where the map says, else outside their door, else the first place their schedule names.
     let start: XZ | null = null;
@@ -603,7 +630,7 @@ export function compileMap(spec: MapSpec, things: Things, opts: CompileOptions =
   const index = new PlacedIndex(layout, things, generator);
   if (generator) ground.extraShade = (x, z) => index.shadeAt(x, z);
 
-  const compiled: CompiledMap = { name: spec.name, ground, layout, placed: index, hero, cast, places, events, culture: spec.culture ?? null, problems };
+  const compiled: CompiledMap = { name: spec.name, ground, layout, placed: index, hero, cast, places, events, culture: spec.culture ?? null, bands, problems };
   problems.push(...validate(ctx.houses, compiled, things, built.map((b, i) => ({ id: b.place.id, box: boxes[i], door: houseToWorld(b.place, b.model.door[0], b.model.door[2] - 0.9) }))));
   return compiled;
 }

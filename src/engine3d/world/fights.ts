@@ -17,6 +17,10 @@ type Pose = { dx: number; dz: number; moving: boolean };
 export class Fights {
   /** Who is in the fight going on, or null when there is none. */
   fighting: Set<string> | null = null;
+  /** Which side each fighter is on (the hero's 0 in a duel; in a battle by band, B8c): foes are on another. */
+  sides = new Map<string, number>();
+  /** In a battle the hero is not in: the view follows the battle rather than the hero (the page's Watch). */
+  watching = false;
   /** World minutes for one point of fatigue back (the difficulty's; the page sets it). */
   restMinutes = 2;
   /** Real seconds gathered toward the next fatigue recovery step (it runs a few times a second, not every frame). */
@@ -37,6 +41,7 @@ export class Fights {
   beginFight(ids: string[]): void {
     const w = this.w;
     this.fighting = new Set(ids);
+    this.sides = new Map(ids.map((id) => [id, id === 'hero' ? 0 : 1]));
     w.follow = true;
     // Everyone stops where they stand: the rules start the fight from there.
     w.stopHero();
@@ -46,6 +51,27 @@ export class Fights {
     this.faceFight();
   }
 
+  /**
+   * A battle begins between bands (B8c): `sides` the ids on each side. As a fight, the clock stops and everyone else
+   * waits; but the hero, if not in it, walks on and may watch.
+   */
+  beginBattle(sides: string[][]): void {
+    const w = this.w;
+    const ids = sides.flat();
+    this.fighting = new Set(ids);
+    this.sides = new Map(sides.flatMap((s, i) => s.map((id) => [id, i] as [string, number])));
+    if (ids.includes('hero')) w.stopHero();
+    for (const c of w.cast) if (ids.includes(c.who.id)) c.mind.actor.legs = [];
+    if (w.talking.talkingWith && ids.includes(w.talking.talkingWith)) w.talking.talkingWith = null;
+    for (const id of ids) if (this.canStand(id)) w.figures.play(id, 'guard');
+  }
+
+  /** Are these two on opposite sides of the fight going on? */
+  foes(a: string, b: string): boolean {
+    const sa = this.sides.get(a), sb = this.sides.get(b);
+    return sa !== undefined && sb !== undefined && sa !== sb;
+  }
+
   /** The fight is over: the world goes on. Those left lying stay down. */
   endFight(): void {
     const { motions } = this.w.figures;
@@ -53,6 +79,8 @@ export class Fights {
     const h = this.w.hurt.hero;
     if (h && !h.out && !h.dead && !h.dying) motions.delete('hero'); // up on a crutch
     this.fighting = null;
+    this.sides = new Map();
+    this.watching = false;
     this.w.yawWant = null;
   }
 
@@ -62,6 +90,8 @@ export class Fights {
    */
   centre(): { x: number; z: number } | null {
     if (!this.fighting) return null;
+    // A battle the hero is not in: the view follows the hero, or (watching) the middle of those still standing.
+    if (!this.fighting.has('hero')) return this.watching ? this.battleMiddle() : null;
     let x = 0, z = 0, n = 0;
     for (const id of this.fighting) {
       const p = id === 'hero' ? null : this.fighterAt(id);
@@ -70,6 +100,19 @@ export class Fights {
     const h = this.w.hero;
     if (!n) return { x: h.x, z: h.z };
     return { x: (h.x + x / n) / 2, z: (h.z + z / n) / 2 };
+  }
+
+  /** The middle of a battle: of everyone in it still on their feet (all of them, if none). */
+  battleMiddle(): { x: number; z: number } | null {
+    if (!this.fighting) return null;
+    const ids = [...this.fighting];
+    const up = ids.filter((id) => this.canStand(id));
+    let x = 0, z = 0, n = 0;
+    for (const id of up.length ? up : ids) {
+      const p = this.fighterAt(id);
+      if (p) { x += p.x; z += p.z; n++; }
+    }
+    return n ? { x: x / n, z: z / n } : null;
   }
 
   /**
@@ -184,7 +227,7 @@ export class Fights {
     let foe: { x: number; z: number } | null = null, best = Infinity;
     for (const o of this.fighting) {
       const h = this.w.hurt[o];
-      if (o === id || h?.dead || h?.out) continue;
+      if (o === id || h?.dead || h?.out || !this.foes(id, o)) continue;
       const p = this.fighterAt(o);
       const d = p ? Math.hypot(p.x - me.x, p.z - me.z) : Infinity;
       if (p && d < best) { best = d; foe = p; }
@@ -203,7 +246,8 @@ export class Fights {
     if (going) return this.facing(c.who.id, going);
     let foe: { x: number; z: number } | null = null, best = Infinity;
     for (const id of this.fighting) {
-      if (id === c.who.id) continue;
+      const h = this.w.hurt[id];
+      if (id === c.who.id || !this.foes(c.who.id, id) || h?.dead || h?.out) continue;
       const p = this.fighterAt(id);
       const d = p ? Math.hypot(p.x - a.x, p.z - a.z) : Infinity;
       if (p && d < best) { best = d; foe = p; }

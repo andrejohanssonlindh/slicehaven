@@ -347,6 +347,8 @@ describe('spike3d fight', () => {
     await page.click('#act .offers button:has-text("Rapier")');
     expect(await w('w.carrying.holding')).toBe('rapier');
     await w(`(window.spike.hero.dice['attr:Reaktion'] = { n: 9, mod: 0 }, 0)`);
+    // (Tough enough to last until both blows are struck: the dice are fresh each run, and a quick death ends it.)
+    await w(`(window.spike.hero.dice['attr:Livskraft'] = { n: 12, mod: 0 }, 0)`);
     await w(`(fight.start('gladiator'), 0)`);
     const logHas = (text: string) => page.evaluate((x) => [...document.querySelectorAll('#fight .log p')].some((p) => (p.textContent ?? '').startsWith(x)), text);
     // Close in, then strike: first with the edge, then with the point.
@@ -354,6 +356,13 @@ describe('spike3d fight', () => {
       for (let rounds = 0; rounds < 25 && !(await logHas(said)); rounds++) {
         await page.waitForSelector('#fight .mine button:not([disabled])', { state: 'attached', timeout: 90_000 });
         const can = await page.$$eval('#fight .mine button:not([disabled])', (bs) => bs.map((b) => (b as HTMLElement).dataset.move ?? ''));
+        if (can.includes('newgame')) break;
+        // Over before both blows were struck (the dice are fresh each run): a fresh gladiator, as the gong calls one.
+        if (can.includes('ok')) {
+          await tapMove(page, '#fight .mine button[data-move="ok"]');
+          await w(`(w.fights.callFighter('gladiator', 'novice'), fight.start('gladiator'), 0)`);
+          continue;
+        }
         if (can.includes('atk:standard')) {
           // The two ways show with their damage; the one picked stays lit.
           expect(await page.$$eval('#fight .mine .strikes button', (bs) => bs.map((b) => (b as HTMLElement).dataset.strike))).toEqual(['thrust', 'cut']);

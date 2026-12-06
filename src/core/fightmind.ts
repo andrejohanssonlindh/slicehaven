@@ -1,5 +1,5 @@
 import {
-  type AttackTactic, type Choice, type DefenceTactic, type Fight, type Fighter, attackTactics, beaten, canAct, nearestFoe, roleOf,
+  type AttackTactic, type Choice, type DefenceTactic, type Fight, type Fighter, attackTactics, beaten, canAct, meleeFoes, nearestFoe, roleOf,
 } from './combat';
 import type { Rng } from './rng';
 
@@ -25,7 +25,10 @@ export interface FightLine {
   [key: string]: unknown;
 }
 
-/** What a condition or a choice sees: the fight, who is choosing, their nearest foe, their role, what the foe declared. */
+/**
+ * What a condition or a choice sees: the fight, who is choosing, their foe (in a sub-fight the nearest foe in it, else
+ * the nearest foe), their role, what the foe declared.
+ */
 export interface FightView {
   fight: Fight;
   me: Fighter;
@@ -72,6 +75,11 @@ export interface FightStyle {
   lines: FightLine[];
   /** How hard it is to talk them into letting you yield (a difficulty; `pleaDifficulty`); else the base's. */
   spare?: number;
+  /**
+   * Whether they let a foe who offers to yield do so (B8c: in a fight nobody steers, the foe's style answers); false
+   * fights on. Else the base's; at the bottom, yes.
+   */
+  spares?: boolean;
 }
 
 /** A style with its base folded in: every line in order, and the plea difficulty. */
@@ -79,19 +87,22 @@ export interface Style {
   id: string;
   lines: FightLine[];
   spare: number;
+  spares: boolean;
 }
 
 /** Fold a style's bases in (its own lines first, then each base's), by id from `styles`. */
 export function resolveStyle(id: string, styles: Record<string, FightStyle>): Style {
   const lines: FightLine[] = [];
   let spare: number | undefined;
+  let spares: boolean | undefined;
   const seen = new Set<string>();
   for (let s: FightStyle | undefined = styles[id]; s && !seen.has(s.id); s = s.base ? styles[s.base] : undefined) {
     seen.add(s.id);
     lines.push(...s.lines);
     spare ??= s.spare;
+    spares ??= s.spares;
   }
-  return { id, lines, spare: spare ?? 8 };
+  return { id, lines, spare: spare ?? 8, spares: spares ?? true };
 }
 
 /** Whether all of a line's conditions hold. */
@@ -103,7 +114,7 @@ function holds(line: FightLine, lib: FightLibrary, view: FightView): boolean {
 function viewOf(fight: Fight, id: string, rng: Rng, known?: Choice): FightView | null {
   const me = fight.fighters.find((x) => x.id === id);
   if (!me || !canAct(me)) return null;
-  return { fight, me, foe: nearestFoe(fight, me), role: roleOf(fight, id), known, rng };
+  return { fight, me, foe: meleeFoes(fight, me)[0] ?? nearestFoe(fight, me), role: roleOf(fight, id), known, rng };
 }
 
 /**
@@ -180,13 +191,13 @@ export const ANSWER_ATTACK: Record<DefenceTactic, Partial<Record<AttackTactic, n
   standard: {}, defensive: { quick: 2, powerful: 0.5 }, counter: { quick: 2, powerful: 0.5 },
 };
 export const ANSWER_DEFENCE: Record<AttackTactic, Partial<Record<DefenceTactic, number>>> = {
-  standard: {}, quick: { defensive: 2 }, powerful: { defensive: 2, counter: 3 },
+  standard: {}, quick: { defensive: 2 }, powerful: { defensive: 2, counter: 3 }, group: { counter: 2 },
 };
 
 /** Multiply weights by an answer's factors. */
 export const lean = <T extends string>(w: Record<T, number>, by: Partial<Record<T, number>>): Record<T, number> =>
   Object.fromEntries(Object.entries(w).map(([k, v]) => [k, (v as number) * (by[k as T] ?? 1)])) as Record<T, number>;
 
-/** The attack tactics this fighter can use (an unwieldy weapon has no quick blow), weighted. */
-export const usableAttack = (f: Fighter, w: Record<AttackTactic, number>): Record<AttackTactic, number> =>
-  Object.fromEntries(attackTactics(f).map((t) => [t, w[t] ?? 0])) as Record<AttackTactic, number>;
+/** The attack tactics this fighter can use (an unwieldy weapon has no quick blow; at them all only against two or more), weighted. */
+export const usableAttack = (f: Fighter, w: Record<AttackTactic, number>, foes = 1): Record<AttackTactic, number> =>
+  Object.fromEntries(attackTactics(f, foes).map((t) => [t, w[t] ?? 0])) as Record<AttackTactic, number>;

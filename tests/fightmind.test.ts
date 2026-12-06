@@ -53,7 +53,7 @@ describe('fighting styles as lines', () => {
 
   it('on A do B: the gladiator hammers a flagging foe; the coward asks to yield sooner', () => {
     const worn = { ...unhurt(), fatigue: 12, wounds: { torso: 1 } };
-    const f = { ...startFight([fighter('a', 0, 0, { injuries: worn }), fighter('b', 1, 1.5)]), melee: { attacker: 1, opened: 1 } };
+    const f = { ...startFight([fighter('a', 0, 0, { injuries: worn }), fighter('b', 1, 1.5)]), melees: [{ ids: ["a", "b"], attacker: 1, opened: 1 }] };
     const rng = Rng.fromSeed(4);
     let hard = 0;
     for (let i = 0; i < 200; i++) if (chooseFor(f, 'b', styleFor(['gladiator']), FIGHT_MINDS, rng).attack === 'powerful') hard++;

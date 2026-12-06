@@ -110,8 +110,15 @@ export class Senses {
     const me = whereOf(a), hero = whereOf(w.hero);
     // (A carried light is made out at most three times plain range: `lightReach`.)
     const near = Math.hypot(hero.x - me.x, hero.z - me.z) <= spec.range * 3;
-    const sees = near && canSee(me, c.facing, spec, hero, w.sight.blockers(Math.min(spec.range * 3, 110), a), night, w.lights.carried);
+    const blockers = w.sight.blockers(Math.min(spec.range * 3, 110), a);
+    const sees = near && canSee(me, c.facing, spec, hero, blockers, night, w.lights.carried);
     s.sees = sees ? ['hero'] : [];
+    // Someone of a band looks for its foes too (B8c): seeing one starts a battle (`Battles.check`).
+    for (const id of w.battles.foesOf(c.who.id)) {
+      const o = w.cast.find((x) => x.who.id === id);
+      if (!o || Math.hypot(o.mind.actor.x - me.x, o.mind.actor.z - me.z) > spec.range) continue;
+      if (canSee(me, c.facing, spec, whereOf(o.mind.actor), blockers, night, false)) s.sees.push(id);
+    }
   }
 
   /** Has the hero noticed this thing lying about? */

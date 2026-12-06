@@ -13,7 +13,7 @@ import type { Injuries } from '../damage';
  * No migrations while the design moves: a save of another version is dropped. Bump `WORLD_SAVE_VERSION` whenever
  * the shape changes or the maps change in a way that moves things (ids are where things stand).
  */
-export const WORLD_SAVE_VERSION = 14;
+export const WORLD_SAVE_VERSION = 15;
 
 export interface WorldSave {
   v: number;
@@ -46,6 +46,8 @@ export interface WorldSave {
   blood: [number, number, number, number, number, number][];
   /** How soaked people's clothes are, by id, in dice against fire (plan B7). */
   soaked: Record<string, number>;
+  /** Who gave up in a battle (B8c): out of their band's quarrel from then on. */
+  yielded?: string[];
 }
 
 const key = (map: string): string => `slicehaven.world.${map}`;

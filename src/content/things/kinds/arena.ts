@@ -14,7 +14,7 @@ const model = (id: string) => {
   return m;
 };
 
-const rack = model('weapon-rack'), gong = model('gong');
+const rack = model('weapon-rack'), gong = model('gong'), horn = model('war-horn');
 
 const things: ThingDef[] = [
   {
@@ -34,6 +34,16 @@ const things: ThingDef[] = [
     model: gong,
     foot: [{ box: [gong.w / 2, gong.d / 2] }],
     draw: (p) => gong.draw(p.seed),
+  },
+  {
+    // (B8c) Blown, it is heard far off: bands whose schedule listens for a horn march out (`"heard": "horn"`).
+    id: 'war-horn',
+    name: 'war horn',
+    is: 'structure',
+    look: 'A war horn hung on a post. Blown, it carries across the field.',
+    model: horn,
+    foot: [{ box: [horn.w / 2, horn.d / 2] }],
+    draw: (p) => horn.draw(p.seed),
   },
 ];
 

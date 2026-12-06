@@ -186,5 +186,7 @@ export class Schedule {
         c.mark.position.set(a.x, y + 2.4, a.z);
       }
     }
+    // Someone of a band who saw one of its foes starts a battle (B8c).
+    if (look) w.battles.check();
   }
 }

@@ -7,6 +7,7 @@ import type { FightStyle } from '../../../core/fightmind';
 const style: FightStyle = {
   id: 'gladiator',
   spare: 16,
+  spares: false,
   lines: [
     { when: { foeDown: true }, do: 'finish' },
     { when: { beaten: 1.75 }, do: 'offerYield' },

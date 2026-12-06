@@ -21,6 +21,7 @@ import { heroDoer, makeSheet, pageHero, whoseText } from './actsheet';
 import { FEARSOME_MARKS } from '../content/people/temper';
 import { makeTalk } from './talksheet';
 import { makeCondition } from './condition';
+import { makeBattle } from './battle';
 import { makeFight } from './fight';
 import { rollText } from './fight/words';
 import { THINGS } from '../content/things';
@@ -452,6 +453,8 @@ const packSheet = makePackSheet(() => world, () => carryCapacity(doer.dice('attr
 /** A fight with someone tapped (plan B8a): it takes over from the talk, and the world waits while it lasts. */
 /** The hero's condition: fatigue and where it came from, dice off rolls, wounds (the "You" button). */
 const condition = makeCondition(() => world, hero);
+/** A battle between bands the hero may only watch (plan B8c): started by the world when one band sees another. */
+const battle = makeBattle(() => world, save);
 /** The zoom before a fight, given back when it ends (a fight starts closer in: the tier's `fightZoom`). */
 let zoomBeforeFight: number | null = null;
 const fight = makeFight(() => world, hero, notify, save, () => {
@@ -555,6 +558,11 @@ function bindInput(): void {
       // A tap on a thing (or near enough, on a phone) shows what it is and what can be tried; on the hero, the spot they stand on.
       const slack = { x: TAP_SLACK / (r.width / 2), y: TAP_SLACK / (r.height / 2) };
       const hit = e.shiftKey ? null : world.acting.tapped(nx, ny, slack);
+      if (hit && typeof hit === 'object' && 'person' in hit && battle.has(hit.person)) {
+        notify(t('spike.inbattle', 'They are fighting.'));
+        down = null;
+        return;
+      }
       if (hit && typeof hit === 'object' && 'person' in hit) {
         sheet.close();
         talk.open(hit.person);
@@ -751,6 +759,8 @@ setTimeout(() => {
     const name = thingName(THINGS.get(kind));
     notify(t('spike.noticed', 'You notice {what} on the ground{roll}.', { what: `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`, roll: nums }));
   };
+  // One band saw another (B8c): a battle starts; the hero watches.
+  world.battles.onBattle = (sides) => battle.begin(sides);
   world.senses.onSightRoll = (who, roll, sight) => {
     if (who !== 'hero' || loadSettings().difficulty !== 'easy') return;
     void showRolls([{ ...roll, label: t('spike.sight', 'Sight') }]).then(() => {
@@ -791,7 +801,7 @@ setTimeout(() => {
   loading.hidden = true;
   const built = performance.now() - t0;
   console.info(`spike3d: world built in ${built.toFixed(0)} ms`);
-  (window as unknown as { spike: unknown }).spike = { world, pipeline, setTier, built, governor, fight, sheet, packSheet, talk, hero, get tier() { return tier; } };
+  (window as unknown as { spike: unknown }).spike = { world, pipeline, setTier, built, governor, fight, battle, sheet, packSheet, talk, hero, get tier() { return tier; } };
   requestAnimationFrame((n) => {
     last = n;
     loop(n);

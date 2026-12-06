@@ -4,7 +4,7 @@ import { mapNamed } from '../../content/maps';
 import { HERO_PERSON, streamingFilamentWorld } from '../../content/spike3d';
 import type { PersonSpec } from '../../core/persons';
 import { THINGS } from '../../content/things';
-import type { CompiledMap } from '../../core/world3d/mapgen';
+import type { BandSpec, CompiledMap } from '../../core/world3d/mapgen';
 import { type FSource, FilamentField, HEARTH_FIRE } from '../../core/world3d/filaments3d';
 import { TerrainStore } from '../../core/world3d/chunks';
 import type { Environment3D } from '../../core/world3d/environment3d';
@@ -34,6 +34,7 @@ import { blobShadow } from '../shadow';
 import { Acting } from './acting';
 import { Carrying } from './carrying';
 import { Pack } from './pack';
+import { Battles } from './battles';
 import { Fights } from './fights';
 import type { SavedStain } from '../blood';
 import { Bleeding } from './bleeding';
@@ -96,6 +97,8 @@ export interface WorldState {
   carry: CarryState;
   hurt: Record<string, Injuries>;
   noticed: { seen: string[]; tried: Record<string, number> };
+  /** Who gave up in a battle (B8c). */
+  yielded?: string[];
   /** Blood on the ground (`engine3d/blood.ts`). */
   blood: SavedStain[];
   /** How soaked people's clothes are, by id, in dice against fire (`effects.ts`, plan B7). */
@@ -132,6 +135,8 @@ export class SpikeWorld {
   readonly houses: HouseInst[] = [];
   /** How the place weighs what is done in it (the map's culture, B3c). */
   readonly culture: CultureDef;
+  /** The bands at odds on this map (B8c), foes both ways. */
+  readonly bands: Record<string, BandSpec>;
   /**
    * Where and when lightning falls. Seeded (by the map), since a strike leaves a scorch that the filament field reads:
    * rule state never comes from `Math.random`. Its state is a plain number, so it can go into a save.
@@ -225,6 +230,7 @@ export class SpikeWorld {
   readonly bleeding = new Bleeding(this);
   readonly effects = new Effects(this);
   readonly fights = new Fights(this);
+  readonly battles = new Battles(this);
   readonly gear = new Gear(this);
   readonly carrying = new Carrying(this);
   readonly pack = new Pack(this);
@@ -256,7 +262,7 @@ export class SpikeWorld {
   private seeOrder: Person[] = [];
   private seeV = new THREE.Vector3();
 
-  constructor(settings: WorldSettings, grassCount: number, map: Pick<CompiledMap, 'ground' | 'layout' | 'hero' | 'cast' | 'places' | 'events'> & Partial<Pick<CompiledMap, 'placed' | 'culture'>> = mapNamed('spike'), heroSpec: PersonSpec = HERO_PERSON) {
+  constructor(settings: WorldSettings, grassCount: number, map: Pick<CompiledMap, 'ground' | 'layout' | 'hero' | 'cast' | 'places' | 'events'> & Partial<Pick<CompiledMap, 'placed' | 'culture' | 'bands'>> = mapNamed('spike'), heroSpec: PersonSpec = HERO_PERSON) {
     this.settings = settings;
     const { ground, layout } = map;
     const g = ground;
@@ -324,6 +330,7 @@ export class SpikeWorld {
     // The map's people, each with a mind that follows their schedule. Everyone answers what the hero does wrong as the
     // place's culture says (B3c).
     this.culture = cultureOf(map.culture);
+    this.bands = map.bands ?? {};
     this.schedule = new Schedule(this, map.places, map.events);
     this.schedule.addCast(map.cast);
     // The hero. Tap the ground and they walk there.
@@ -736,6 +743,7 @@ export class SpikeWorld {
       noticed: { seen: [...this.noticed], tried: { ...this.noticeTried } },
       blood: this.bleeding.blood.toJSON(),
       soaked: this.effects.soakedJSON(),
+      yielded: [...this.battles.yielded],
     };
   }
 
@@ -746,6 +754,7 @@ export class SpikeWorld {
     this.noticeTried = { ...s.noticed?.tried };
     // What fights left: those knocked out or killed lie where they fell (B8a).
     this.hurt = s.hurt ? structuredClone(s.hurt) : {};
+    this.battles.yielded = new Set(s.yielded ?? []);
     this.bleeding.blood.fromJSON(s.blood ?? []);
     this.effects.soakedFrom(s.soaked ?? {});
     this.fights.layDown();

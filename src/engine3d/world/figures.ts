@@ -172,7 +172,7 @@ export class Figures {
     if (fighting?.has(id)) {
       let best = Infinity;
       for (const other of fighting) {
-        const o = other === id ? null : this.figureOf(other);
+        const o = other === id || !w.fights.foes(id, other) ? null : this.figureOf(other);
         if (!o || !o.place.visible) continue;
         const d = o.place.position.distanceTo(f.place.position) + (this.isLying(other) ? 100 : 0);
         if (d < best) { best = d; to = o; }

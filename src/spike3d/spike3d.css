@@ -402,3 +402,29 @@ body.fighting #stats { display: none; }
 #pack .bar .what { flex: 1 0 100%; margin: 0; font-size: 13px; }
 #pack .bar .auto { margin-left: auto; }
 #pack .none { font-size: 13px; opacity: 0.7; }
+
+/*
+ * A battle the hero watches (B8c): a strip along the bottom, the view above it. Who is on each side (struck through
+ * when down), the round, Pause, Speed and Watch, and a short log. On a wide screen it sits bottom left.
+ */
+#battle { position: absolute; left: 0; right: 0; bottom: 0; max-height: 36%; z-index: 4; display: flex; flex-direction: column; background: #140a0aee; color: #e6dbb9; border: 1px solid #b0503a; border-bottom: 0; border-radius: 6px 6px 0 0; font-size: 13px; }
+#battle[hidden] { display: none; }
+#battle .head { display: flex; gap: 8px; align-items: baseline; padding: 5px 10px 2px; }
+#battle .head .title { flex: 1; min-width: 0; }
+#battle .head .round { opacity: 0.75; font-size: 12px; }
+#battle .sides { padding: 0 10px; line-height: 1.35; }
+#battle .side span { margin-left: 6px; font-size: 12px; }
+#battle .side.s0 b { color: #e0b050; }
+#battle .side.s1 b { color: #8fb8e0; }
+#battle .side span.out, #battle .side span.dead { text-decoration: line-through; opacity: 0.55; }
+#battle .side span.yielded { font-style: italic; opacity: 0.6; }
+#battle .ctl { display: flex; gap: 6px; padding: 4px 8px; }
+#battle .ctl button { flex: 1; min-height: 36px; font-size: 13px; padding: 0 6px; }
+#battle .log { flex: 1; min-height: 3em; overflow-y: auto; padding: 0 10px 6px; font-size: 12px; line-height: 1.35; }
+#battle .log p { margin: 1px 0; }
+#battle .log p.hit { color: #f0b090; }
+#battle .log p.down { color: #f07a5a; font-weight: bold; }
+#battle .log p.good { color: #a8d890; }
+@media (min-width: 900px) {
+  #battle { right: auto; width: 420px; left: 8px; bottom: 8px; border-radius: 6px; border-bottom: 1px solid #b0503a; }
+}
