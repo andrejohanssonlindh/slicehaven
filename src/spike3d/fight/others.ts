@@ -222,7 +222,8 @@ function spells(ctx: FightCtx, defending: boolean): Move[] {
     if (!s?.fight) return [];
     const name = t(`spell.${id}.name`, s.name);
     const why = castWhy(me, s, ctx.rules);
-    const dice = why ? t('fight.cast.D', '{skill} {dice}{vs}', { skill: rollableName(s.skill), dice: diceText(why.dice), vs: ctx.level().foeExact ? t('fight.pleavs', ' against {d}', { d: s.difficulty }) : '' }) : '';
+    const area = s.fight.area ? t('fight.cast.area', ', {m} m round', { m: s.fight.area }) : '';
+    const dice = why ? t('fight.cast.D', '{skill} {dice}{vs}', { skill: rollableName(s.skill), dice: diceText(why.dice), vs: ctx.level().foeExact ? t('fight.pleavs', ' against {d}', { d: s.difficulty }) : '' }) + area : '';
     const go = (target: string) => () => ctx.play(withSide(ctx, { cast: { spell: id, target }, ...(defending ? { defend: 'standard' as const } : {}) }));
     // At the foe you face; for yourself; or for each friend in reach (yourself first, then the nearest, three at most).
     const targets = s.fight.on === 'foe' ? (foe ? [foe] : [])

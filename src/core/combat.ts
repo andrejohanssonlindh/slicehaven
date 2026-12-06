@@ -7,7 +7,7 @@ import {
 import { type Roll, advantages, rollDie, rollOpen, rollTable, rollTest } from './dice';
 import { type Band, type CoverWhy, type LineOf, type ShotNeed, BAND_DIFFICULTY, COVER, WIND_DIFFICULTY, bandOf, rangedType, reachOf, withinReach } from './ranged';
 import type { Rng } from './rng';
-import { type Dissipation, type DissipationTable, type PersonSpell, type SpellBase, type SpellEffect, type SpellNote, applySpell, dissipate, flowDice } from './magic';
+import { type Dissipation, type DissipationTable, type PersonSpell, type SpellBase, type SpellEffect, type SpellNote, applySpell, caughtBy, dissipate, flowDice } from './magic';
 
 /**
  * Combat (plan B8a): a fight in rounds, pure rules. The ruleset's melee in our words is
@@ -414,6 +414,8 @@ export type LogLine =
     pushed?: { x: number; z: number };
     /** What its other effects did (stanched, rested, a lasting condition…). */
     notes?: SpellNote[];
+    /** Caught in the area of a cast told just before (the same roll; no second throw to show). */
+    also?: true;
     damage?: { weapon: Dice; tactic: number; extra: Dice; armour: number };
   }
   | { k: 'aim'; who: string }
@@ -1057,6 +1059,12 @@ function castAt(fight: Fight, f: Fighter, t: Fighter, spell: SpellBase & { fight
     log.push({ ...base, ...(d ? { dissipation: d } : {}), how: 'none', defend: null, hit: false, advantages: 0 });
     return;
   }
+  // Everyone it catches: the one it was cast at, and with an area the others of its kind round them.
+  for (const [i, c] of caughtBy(spell.fight, f, t, fight.fighters).entries()) castOn(fight, f, c, spell, roll, rules, rng, log, { ...base, target: c.id, ...(i ? { also: true as const } : {}) });
+}
+
+/** What a done cast does to one it catches: their resisting, then harm, a push, and the rest. */
+function castOn(fight: Fight, f: Fighter, t: Fighter, spell: SpellBase & { fight: PersonSpell }, roll: Roll, rules: FightRules, rng: Rng, log: LogLine[], base: Pick<Extract<LogLine, { k: 'cast' }>, 'k' | 'who' | 'target' | 'spell' | 'roll' | 'rollWhy' | 'difficulty' | 'ok' | 'also'>): void {
   // A foe's only defence is what the spell allows: a dodge (outside their phase, +1 fatigue), or resisting it.
   const resist = spell.fight.on === 'foe' && canAct(t) ? spell.fight.resist : undefined;
   const dodge = resist === 'dodge' ? shotDefence({ ...t, shield: null }, 'dodge') : null;

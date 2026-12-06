@@ -286,7 +286,7 @@ export function makeBattle(world: () => SpikeWorld, save: () => void): BattleUI 
     const from = w.fights.fighterAt(l.who), to = w.fights.fighterAt(l.target);
     if (!l.hit && l.defend && !l.resist) setTimeout(() => w.figures.play(l.target, 'dodge'), 120 / speed);
     const tint = ASPECTS.find((a) => a.id === sp?.aspect)?.color;
-    if (from && to && l.target !== l.who && (sp?.fight?.reach ?? 0) > 2) await w.missiles.fly(from, to, sp?.aspect === 'pyro' ? 'fire' : 'spell', speed * 1.4, false, tint);
+    if (!l.also && from && to && l.target !== l.who && (sp?.fight?.reach ?? 0) > 2) await w.missiles.fly(from, to, sp?.aspect === 'pyro' ? 'fire' : 'spell', speed * 1.4, false, tint);
     if (!l.hit) {
       const how = l.resist ? t('battle.resisted', 'resisted') : t('battle.miss.dodge', 'dodged');
       float(l.target, how, 'miss');

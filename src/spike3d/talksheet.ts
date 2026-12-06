@@ -1,3 +1,4 @@
+import { SPELLS } from '../content/magic';
 import { FACETS } from '../content/people';
 import { rollableName } from '../content/rollables';
 import type { Hero } from '../core/hero';
@@ -97,6 +98,20 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
       b.addEventListener('click', () => void choose(o.id, o.label));
       choicesEl.appendChild(b);
     }
+    // A helping spell the hero knows that would do something for them now (B9): stanch, ease, ward.
+    if (!listing) for (const id of w.acting.helpingSpells(doer, p.id)) {
+      const sp = SPELLS[id];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'spell';
+      const label = document.createElement('span');
+      label.textContent = t('talk.caston', 'Cast {spell} on them', { spell: t(`spell.${id}.name`, sp.name) });
+      const s = document.createElement('small');
+      s.textContent = rollableName(sp.skill);
+      b.append(label, s);
+      b.addEventListener('click', () => void castOn(id, label.textContent ?? ''));
+      choicesEl.appendChild(b);
+    }
     // Anyone can be fought (B8a): the fight takes over from the talk.
     if (onFight && !listing) {
       const b = document.createElement('button');
@@ -166,6 +181,23 @@ export function makeTalk(world: () => SpikeWorld, renderer: () => THREE.WebGLRen
       if (r.round.lead === 'me') log(t('talk.argue.answered', '{name} answers with {skill}.', { name, skill: rollableName(r.round.answer) }), 'info');
       for (const l of [...r.lines, ...(r.end?.lines ?? [])]) log(l.text, l.tone === 'good' ? 'good' : l.tone === 'bad' ? 'bad' : l.tone === 'info' ? 'info' : 'they');
       if (r.end) save();
+    }
+    busy = false;
+    refresh();
+    drawPortrait();
+  }
+
+  /** Cast a helping spell on them (B9): the roll shown, what it did, their view of you a little better when it takes. */
+  async function castOn(spell: string, label: string): Promise<void> {
+    if (!who || busy) return;
+    busy = true;
+    log(label, 'you');
+    const r = world().acting.castOn(spell, who, doer);
+    if (!r.done) log(r.reason ?? '', 'info');
+    else {
+      if (r.roll) await showRolls([{ ...r.roll, label: rollableName(SPELLS[spell].skill) }]);
+      for (const e of r.events) if (e.kind === 'say') log(e.line.text, e.line.tone === 'good' ? 'good' : e.line.tone === 'bad' ? 'bad' : 'info');
+      save();
     }
     busy = false;
     refresh();

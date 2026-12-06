@@ -1,5 +1,5 @@
 import { ADJACENT, WALK, type Fighter, type FightRules, canAct, castWhy, castable, foesOf, meleeFoes } from '../../../core/combat';
-import { type SpellBase, helps } from '../../../core/magic';
+import { type SpellBase, caughtBy, helps } from '../../../core/magic';
 import { type FightDoing, orderedFoe } from '../../../core/fightmind';
 
 /**
@@ -32,7 +32,10 @@ const doings: FightDoing[] = [
       if (line.at === 'target' && !named) return null;
       const foes = named ? [named] : [...meleeFoes(fight, me), ...foesOf(fight, me).filter(canAct).sort((a, b) => far(me, a) - far(me, b))];
       for (const t of foes) {
-        const spell = castable(me, t, rules).find((id) => worth(me, rules.spells![id], rules));
+        // (Of what they could cast at them, the one that catches the most: an area over a crowd.)
+        const can = castable(me, t, rules).filter((id) => worth(me, rules.spells![id], rules));
+        const caught = (id: string) => caughtBy(rules.spells![id].fight!, me, t, fight.fighters).length;
+        const spell = can.reduce<string | undefined>((best, id) => (best === undefined || caught(id) > caught(best) ? id : best), undefined);
         if (spell) return { cast: { spell, target: t.id } };
       }
       return null;

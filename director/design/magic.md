@@ -92,10 +92,21 @@ Not in the first slice: prayers (channelling), rituals, improvising, other aspec
 - **On the field:** the Reeve's men have a **healer** now (`reeve-healer`, with the mending hand and the mountain's skin, own style: mend, ward, keep out of the press, yield early).
 - **The flow matters:** moon spells are dead by day in the arena, cold is weak in summer, and so on, by the field. Q56 still applies.
 
+**The other aspects, areas, and helping people (fourth slice, the same day):**
+- **Five more mysteries:**
+  - *The shadow's cloak* (darkness): **Blinding dark** (an area 3 m: blinded two rounds, alertness resists); **Shadow grip** (−1D6 to fight and move, physique resists); **Shadow veil** (+1D6 to fight).
+  - *The forge's breath* (heat): **Heat wave** (an area 3 m: 2D6 burns each, vitality resists); **Fever touch** (−1D6 on everything); **Warm blood** (2 fatigue lifts).
+  - *The sun's eye* (sun): **Sunburst** (an area 4 m: blinded a round); **Burning ray** (3D6 radiance, 30 m, dodged); **The sun's blessing** (+1D6 on everything).
+  - *The star-reading* (stars): **Foresight** (+1D6 to fight); **Star-fall** (an area 2 m: 2D6 radiance each, dodged); **Lost way** (dazed, self-control resists).
+  - *The void's breath* (void): **Void bolt** (3D6, dodged); **Hollowness** (an area 3 m: −1D6 on everything); **Void ward** (2 armour against everything).
+- **Areas:** a spell may catch everyone of the kind it is for (foes, or friends) within so many metres of the one it is cast at. There's one cast roll, and each person caught resists for themselves. Friends are spared by a foe spell (the caster shapes it). The log tells the first in full, then "Heat wave catches Djeri too". A caster picks the spell that catches the most.
+- **Helping people out of a fight:** tap someone who is bleeding, feverish or worn out, and the talk sheet offers **Cast Stanch blood on them** (any helping spell you know that would do something). It's the same roll as any spell, with the flow and a dissipation on a failure. When it takes, they think a little better of you.
+- Symbols and signs (Iconotropy, Semotropy) are left out: their magic is written, not cast at people, and wants its own design.
+
 **Not yet:**
 - Advantages don't make a spell bigger out of a fight.
-- The shadow, sun, heat, star and cosmos aspects have no mystery yet.
-- Spells on many at once (an area), and spells cast on others out of a fight.
+- Helping someone lying senseless (the tap opens the fight panel for them).
+- Foe spells cast on people out of a fight: that starts a fight, and comes with the fight panel.
 - No fading.
 - Being seen casting isn't noticed.
 - Sensing shows only fire.

@@ -2,6 +2,15 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Every aspect, areas, healing people (B9, fourth slice)
+
+- **Five more aspects:** darkness, heat, the sun, the stars, the void. That makes 14 aspects and 45 spells. [List](design/magic.md).
+- **Spells on an area:** Blinding dark, Heat wave, Sunburst, Star-fall and Hollowness catch every foe round the one they're cast at. Each resists for themselves. Your friends are spared.
+- **Healing people out of a fight:** tap someone bleeding or worn out, and the talk sheet offers *Cast Stanch blood on them*. They think a little better of you after.
+- **Archers no longer trade misses for ever:** with everyone more than 30 m off, they walk up. A battle on the field could stall when only archers were left.
+- *Second wind* is only cast on someone tired enough for it to matter.
+- **Try it:** give yourself *The mending hand* in the creator, then find someone hurt after a fight on the field.
+
 ## 2026-12-06 — Spells beyond fire (B9, third slice)
 
 - **Nine aspects can be cast now**, a mystery of three spells each: healing (stanch blood, ease the fever, second wind), sleep and calm, dazzle and flash, frost, stone skin and thrown stones, gusts and lightning, rot and dread, water. 30 spells in all. The list is in [magic](design/magic.md).

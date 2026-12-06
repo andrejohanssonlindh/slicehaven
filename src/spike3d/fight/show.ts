@@ -327,8 +327,10 @@ export function makePlayback(ctx: FightCtx): Playback {
     const name = t(`spell.${l.spell}.name`, SPELLS[l.spell]?.name ?? l.spell);
     const castText = openPools(l.who) ? `${poolText(l.rollWhy)} = ${l.roll.total}` : String(l.roll.total);
     const verb = of(l.who, ['fight.cast.you', 'You cast {spell}'], ['fight.casts', '{who} casts {spell}'], { spell: name });
-    w.figures.play(l.who, 'thrust');
-    await sleep(300);
+    if (!l.also) {
+      w.figures.play(l.who, 'thrust');
+      await sleep(300);
+    }
     if (!l.ok) {
       const d = l.dissipation;
       const how = d ? t('fight.dissum', '{b} − Harmonizing {h} = {n}', { b: d.base, h: d.harmony.total, n: d.left }) : '';
@@ -350,17 +352,18 @@ export function makePlayback(ctx: FightCtx): Playback {
     if (resisted && !l.resist) setTimeout(() => w.figures.play(l.target, 'dodge'), 150);
     // (Flung at someone: a dart in the aspect's colour; a touch or on oneself: nothing flies.)
     const tint = ASPECTS.find((a) => a.id === spell?.aspect)?.color;
-    if (from && to && l.target !== l.who && (spell?.fight?.reach ?? 0) > 2) await w.missiles.fly(from, to, spell?.aspect === 'pyro' ? 'fire' : 'spell', 1.4, false, tint);
+    if (!l.also && from && to && l.target !== l.who && (spell?.fight?.reach ?? 0) > 2) await w.missiles.fly(from, to, spell?.aspect === 'pyro' ? 'fire' : 'spell', 1.4, false, tint);
     if (resisted) float(l.target, l.resist ? t('fight.verdict.resist', 'resisted') : t('fight.verdict.dodge', VERDICT.dodge), 'miss');
     const defText = !l.defend ? '' : `, ${whose(l.target)} ${howWord} ${openPools(l.target) ? `${poolText(l.defendWhy!)} = ` : ''}${l.defend.total}`;
     const notes = spellNotes(l.notes, openPools(l.target));
     const at = l.target === l.who ? '' : ` ${t('fight.caston.at', 'on {who}', { who: ctx.nameOf(l.target) })}`;
     const verdict = !l.hit ? (l.resist ? t('fight.verdict.resisted', 'they resist it') : t('fight.verdict.dodge', VERDICT.dodge))
       : l.result ? t('fight.hits', 'it hits') : notes.length ? notes.join(', ') : t('fight.castdone', 'it takes');
-    const rolls: Roll[] = [{ ...l.roll, label: t('fight.castroll', '{who}: cast', { who: ctx.Name(l.who) }) }];
+    const rolls: Roll[] = l.also ? [] : [{ ...l.roll, label: t('fight.castroll', '{who}: cast', { who: ctx.Name(l.who) }) }];
     if (l.defend) rolls.push({ ...l.defend, label: t('fight.defroll', '{who}: {how}', { who: ctx.Name(l.target), how: howWord }) });
-    await reveal(rolls, [mine, ...(l.defend ? [l.target === 'hero'] : [])], [`${cap(verdict)}.`]);
-    log(`${verb}${spell?.fight?.on === 'foe' ? '' : at}: ${castText} ${t('fight.castneed', 'against {n}', { n: l.difficulty })}${defText}: ${verdict}${l.result && notes.length ? `; ${notes.join(', ')}` : ''}.`, mine ? 'you' : 'they');
+    if (rolls.length) await reveal(rolls, [...(l.also ? [] : [mine]), ...(l.defend ? [l.target === 'hero'] : [])], [`${cap(verdict)}.`]);
+    if (l.also) log(`${t('fight.castalso', '{spell} catches {who} too', { spell: name, who: ctx.nameOf(l.target) })}${defText}: ${verdict}${l.result && notes.length ? `; ${notes.join(', ')}` : ''}.`, mine ? 'you' : 'they');
+    else log(`${verb}${spell?.fight?.on === 'foe' ? '' : at}: ${castText} ${t('fight.castneed', 'against {n}', { n: l.difficulty })}${defText}: ${verdict}${l.result && notes.length ? `; ${notes.join(', ')}` : ''}.`, mine ? 'you' : 'they');
     if (l.pushed) w.fights.moveFighter(l.target, l.pushed.x, l.pushed.z);
     if (l.hit && !l.result) {
       const f = ctx.s.fight?.fighters.find((x) => x.id === l.target);

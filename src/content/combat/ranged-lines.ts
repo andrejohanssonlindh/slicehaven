@@ -12,6 +12,8 @@ export const RANGED_LINES: FightLine[] = [
   { do: 'mend' },
   { do: 'drawSidearm', within: 3 },
   { do: 'keepAway', within: 5 },
+  // (Everyone out past 30 m: shots there mostly go wide, so they walk up rather than trade misses for ever.)
+  { when: { foeFurther: 30 }, do: 'closeIn' },
   { do: 'ready' },
   { do: 'shoot' },
 ];

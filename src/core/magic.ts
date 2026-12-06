@@ -92,7 +92,20 @@ export interface PersonSpell {
   on: 'foe' | 'friend' | 'self';
   reach: number;
   resist?: 'dodge' | string;
+  /**
+   * An area, metres round the one it is cast at: everyone of the kind it is for (foes, or friends) within it is caught,
+   * each resisting for themselves, from the one cast roll. Left out, only the one.
+   */
+  area?: number;
   does: SpellEffect[];
+}
+
+/** Who a spell cast at `t` catches: `t`, and with an area everyone else of the kind it is for within it (the nearest first). */
+export function caughtBy<F extends { id: string; side: number; x: number; z: number; gone?: boolean; injuries: { dead: boolean } }>(spell: PersonSpell, caster: F, t: F, all: readonly F[]): F[] {
+  if (!spell.area || spell.on === 'self') return [t];
+  const d = (a: F) => Math.hypot(a.x - t.x, a.z - t.z);
+  const others = all.filter((o) => o.id !== t.id && !o.gone && !o.injuries.dead && (spell.on === 'foe' ? o.side !== caster.side : o.side === caster.side) && d(o) <= spell.area!);
+  return [t, ...others.sort((a, b) => d(a) - d(b))];
 }
 
 /**
@@ -164,7 +177,7 @@ export function applySpell(before: Injuries, does: readonly SpellEffect[], adv: 
 /** Would this spell do anything for this friend now (bleeding to stanch, fatigue to take, a ward they lack…)? */
 export function helps(spell: PersonSpell, i: Injuries): boolean {
   return spell.does.some((e) =>
-    (e.k === 'stanch' && !!i.bleed) || (e.k === 'cure' && !!i.infection) || (e.k === 'rest' && i.fatigue >= 2) || (e.k === 'douse' && !!i.ignited)
+    (e.k === 'stanch' && !!i.bleed) || (e.k === 'cure' && !!i.infection) || (e.k === 'rest' && i.fatigue >= Math.max(2, e.n)) || (e.k === 'douse' && !!i.ignited)
     || (e.k === 'lasting' && !(i.under ?? []).some((l) => l.id === e.lasting.id) && !e.lasting.asleep && !e.lasting.minus));
 }
 

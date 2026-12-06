@@ -217,8 +217,8 @@ export type Outcome =
   | { stow: true }
   /** The doer feels the flow of an aspect round them (plan B9). */
   | { sense: AspectId }
-  /** A spell cast on oneself out of a fight (B9): its person-part (`SpellBase.fight`) happens to the doer. */
-  | { onSelf: string };
+  /** A spell cast on a person out of a fight (B9): its person-part (`SpellBase.fight`) happens to the doer, or to `who`. */
+  | { onSelf: string; who?: string };
 
 /** A roll to resolve an action: the doer's best of these skills, against a difficulty. */
 export interface ActRoll {
@@ -331,7 +331,7 @@ export type ActEvent =
   | { kind: 'dissipate'; at: Spot; aspect: AspectId; d: Dissipation }
   /** The doer feels an aspect's flow (plan B9): the world shows it round them for a while, longer the better they did. */
   | { kind: 'sense'; aspect: AspectId; advantages: number }
-  | { kind: 'onSelf'; spell: string; advantages: number };
+  | { kind: 'onSelf'; spell: string; who?: string; advantages: number };
 
 export interface ActResult {
   /** It was tried (false: a requirement said no, and `reason` says why). */
@@ -513,7 +513,7 @@ function apply(outs: readonly Outcome[], target: ActTarget | null, at: Spot, nam
       events.push({ kind: 'choose', what: o.choose, target });
     } else if ('stow' in o) events.push({ kind: 'stow' });
     else if ('sense' in o) events.push({ kind: 'sense', aspect: o.sense, advantages: 0 });
-    else if ('onSelf' in o) events.push({ kind: 'onSelf', spell: o.onSelf, advantages: 0 });
+    else if ('onSelf' in o) events.push({ kind: 'onSelf', spell: o.onSelf, ...(o.who ? { who: o.who } : {}), advantages: 0 });
   }
 }
 

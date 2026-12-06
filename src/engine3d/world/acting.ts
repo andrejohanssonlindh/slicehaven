@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import { THINGS } from '../../content/things';
+import { t } from '../../i18n';
 import { LIBRARY } from '../../content/skillweb';
 import { LEADS } from '../../content/leads';
 import { ACTIONS } from '../../content/actions';
-import { type ActResult, type ActTarget, type ActWorld, type Doer, type Offer, type Spot, offers, perform } from '../../core/world3d/actions';
+import { type ActResult, type ActTarget, type ActWorld, type ActionLibrary, type Doer, type Offer, type Spot, offers, perform } from '../../core/world3d/actions';
 import type { Acts } from '../../core/world3d/behave';
 import { studied } from '../../core/world3d/leads';
 import { type RolledSheet, sheetDice } from '../../core/npcsheet';
-import { hasLeave } from '../../core/world3d/standing';
+import { hasLeave, shiftRegard } from '../../core/world3d/standing';
+
+/** How much better someone thinks of the hero for being helped by their magic. */
+const HELPED = 1;
 import { HOLLOW_DEPTH, hollowAt, lakeDist } from '../../core/world3d/terrain';
 import { type WaterKind, isWater } from '../../core/world3d/water';
 import { onHero } from '../../core/world3d/carry';
 import { PUDDLE_FULL, WATER, WATER_REACH } from '../../content/effects/water';
-import { type Dissipation, applySpell, spellsOf } from '../../core/magic';
+import { type Dissipation, applySpell, helps, spellsOf } from '../../core/magic';
 import { MYSTERIES, SPELLS } from '../../content/magic';
 import { addFatigue, applyEffects, unhurt } from '../../core/damage';
 import type { Tagged } from './types';
@@ -199,12 +203,12 @@ export class Acting {
    * Do an offer through the frame, as `doer`, and carry out what needs the world: for the hero the clock moves on by
    * what it took, a campfire is built, they sit. Returns what happened, for the page to show (the roll, the lines).
    */
-  act(offer: string, target: ActTarget | null, doer: Doer, at: Spot = target ?? this.w.heroSpot()): ActResult {
+  act(offer: string, target: ActTarget | null, doer: Doer, at: Spot = target ?? this.w.heroSpot(), lib: ActionLibrary = ACTIONS): ActResult {
     const w = this.w;
     const hero = doer.id === 'hero';
     // Whatever the hero tries, they stand still for it (the director: a fire was made while walking on).
     if (hero) w.stopHero();
-    const r = perform(offer, target, at, doer, this.world, ACTIONS);
+    const r = perform(offer, target, at, doer, this.world, lib);
     if (r.done) this.remember({ who: doer.id, offer, target: target?.id ?? null, skill: r.skill ?? null, success: r.success ?? true });
     for (const e of r.events) {
       if (e.kind === 'time' && hero && w.weather.hour !== null) w.weather.advance(e.minutes / 60);
@@ -223,7 +227,9 @@ export class Acting {
       else if (e.kind === 'dissipate') this.dissipated(doer.id, e.d, e.at);
       else if (e.kind === 'sense' && hero) w.filaments.sense(e.aspect, 60 + 30 * e.advantages);
       // A spell on oneself (B9): what it does to a person happens to the doer (a ward, stanching, rest).
-      else if (e.kind === 'onSelf') this.spelledSelf(doer.id, e.spell, e.advantages);
+      else if (e.kind === 'onSelf') this.spelledSelf(e.who ?? doer.id, e.spell, e.advantages);
+      // (Helped by the hero's magic, someone thinks better of them.)
+      if (e.kind === 'onSelf' && hero && e.who && e.who !== 'hero') shiftRegard(w.standing, e.who, HELPED);
     }
     // A wrong by the hero is answered by whoever saw it (B3c); what the map's people do wrong waits for them to be watched too.
     if (hero && r.wrongs?.length) {
@@ -275,6 +281,23 @@ export class Acting {
     if (row.fatigue) addFatigue(i, row.fatigue, 'magic');
     w.fights.setInjuries(id, row.effects?.length ? applyEffects(i, row.effects, w.actRng).injuries : i);
     if (row.blaze) w.effects.blazeAt(this.spotOf(id) ?? at, row.blaze);
+  }
+
+  /** The spells `doer` knows that would help `who` now, cast on them out of a fight (B9: a friend's spell; the talk offers them). */
+  helpingSpells(doer: Doer, who: string): string[] {
+    const i = this.w.fights.injuriesOf(who) ?? unhurt();
+    return (doer.spells ?? []).filter((id) => { const f = SPELLS[id]?.fight; return !!f && f.on === 'friend' && helps(f, i); });
+  }
+
+  /**
+   * Cast a friend's spell on someone out of a fight (B9), through the action frame like any spell: the aspect's skill
+   * and the flow, a failure dissipating on the caster; done, it happens to them (`onSelf` with `who`).
+   */
+  castOn(spell: string, who: string, doer: Doer): ActResult {
+    const sp = SPELLS[spell];
+    const name = this.w.talking.talkPerson(who)?.name ?? who;
+    const lib: ActionLibrary = { ...ACTIONS, spells: { ...ACTIONS.spells, [spell]: { ...sp, on: 'here', reach: undefined, gates: [{ gate: 'reshaped' }], takes: 1, success: [{ onSelf: spell, who }, { say: t('spell.castonthem', 'The spell takes: {spell} on {who}.', { spell: t(`spell.${spell}.name`, sp.name), who: name }), tone: 'good' }] } } };
+    return this.act(`spell:${spell}`, null, doer, this.w.heroSpot(), lib);
   }
 
   /** A spell cast on oneself out of a fight (B9): its effects on a person, more for advantages (harm and pushes aside). */

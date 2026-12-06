@@ -106,6 +106,20 @@ describe('spells in a fight', () => {
     expect(c2.move?.run).toBe(true);
   });
 
+  it('an area spell catches every foe round the one it is cast at, each resisting alone, from one roll; friends are spared', () => {
+    const fight = startFight([mage('m', ['heat-wave'], 'Termotropi'), f('ally', 0, 7), f('a', 1, 8), f('b', 1, 9), f('c', 1, 10.5), f('far', 1, 16)]);
+    const r = resolveRound(fight, { m: cast('heat-wave', 'a') }, rules(), Rng.fromSeed(4));
+    const cs = casts(r.log);
+    expect(cs.map((c) => c.target)).toEqual(['a', 'b', 'c']);
+    expect(cs.slice(1).every((c) => c.also && c.roll === cs[0].roll)).toBe(true);
+    expect(cs.every((c) => c.resist === 'attr:Livskraft')).toBe(true);
+  });
+
+  it('a caster picks the area spell over a crowd', () => {
+    const fight = startFight([mage('m', ['heat-wave', 'fever-touch'], 'Termotropi'), f('a', 1, 8), f('b', 1, 9)]);
+    expect(chooseFor(fight, 'm', resolveStyle('default', FIGHT_STYLES), FIGHT_MINDS, Rng.fromSeed(1), undefined, rules()).cast?.spell).toBe('heat-wave');
+  });
+
   it('gust: resisted with the body, or thrown back and down', () => {
     let pushed = 0;
     for (let seed = 1; seed <= 20; seed++) {
