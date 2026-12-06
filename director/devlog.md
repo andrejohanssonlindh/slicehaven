@@ -2,6 +2,14 @@
 
 *Newest first. Everything up to the start of 2026-11-02 is in the [archive](archive/devlog-to-2026-11-02.md).*
 
+## 2026-12-06 — Leading your side (B8f)
+
+- **A new Allies tab** in a battle you joined. Each one on your side is on **Own lead** (their own way), **Orders** (they follow yours) or **Steer** (you pick their moves).
+- Set everyone at once or tap through each person.
+- **The orders:** *Attack!*, *At my foe*, *With me*, *Hold here*, *Fall back*. How they strike and when they give up is still their own.
+- **Steering:** after your move, the panel passes to each steered ally in turn. Their name heads the panel and the card is theirs. Then the round plays.
+- **Try it:** on the field, blow the horn, *Join the Reeve's men*, open *Allies* and try *Everyone: Steer*, or *Order: With me*.
+
 ## 2026-12-06 — Joining a battle (B8e)
 
 - **You can join a battle now.** The battle panel has a button per side (*Join the Reeve's men*). From the next round you fight on that side in the fight panel.

@@ -1,4 +1,4 @@
-import { FIGHT_MINDS, styleFor } from '../../content/combat';
+import { FIGHT_MINDS, FIGHT_ORDERS, styleFor } from '../../content/combat';
 import { magicRules } from './magic';
 import { THINGS } from '../../content/things';
 import { WOUND_TABLES } from '../../content/wounds';
@@ -12,7 +12,7 @@ import type { Roll } from '../../core/dice';
 import { LOOK_BONUS } from '../../core/world3d/perceive';
 import type { Injuries } from '../../core/damage';
 import { DIFFICULTY_RULES } from '../../core/difficulty';
-import { chooseFor, wantsToYield, type Style } from '../../core/fightmind';
+import { chooseFor, wantsToYield, withOrder, type Style } from '../../core/fightmind';
 import type { Hero } from '../../core/hero';
 import { Rng } from '../../core/rng';
 import { thingName } from '../../core/world3d/actions';
@@ -21,7 +21,7 @@ import { t } from '../../i18n';
 import { loadSettings } from '../../ui/settings';
 import type { ConditionSheet } from '../condition';
 import { card, moves } from './columns';
-import { type FightCtx, type FightEls, type FightState, foeOf, within } from './ctx';
+import { type FightCtx, type FightEls, type FightState, foeOf, meOf, within } from './ctx';
 import { groundNear, heroFighter, personFighter } from './fighters';
 import { foeStyle } from './others';
 import { aimView, intentBubble, layout, makeTabs, makeTimer, trackBubble } from './picking';
@@ -90,7 +90,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
   const headText = document.createElement('span');
   headText.className = 'txt';
   el.head.appendChild(headText);
-  const s: FightState = { fight: null, foeId: '', busy: false, pending: null, plan: null, roleWhy: 'quicker', seen: {}, armed: null, avail: new Map(), lastMove: null, timer: null, side: null, strike: null, open: null, battle: null };
+  const s: FightState = { fight: null, foeId: '', busy: false, pending: null, plan: null, roleWhy: 'quicker', seen: {}, armed: null, avail: new Map(), lastMove: null, timer: null, side: null, strike: null, open: null, battle: null, actor: 'hero' };
   const names = new Map<string, string>();
   const nameOf = (id: string) => names.get(id) ?? id;
   /** `?taps=2` or `?taps=1` forces two taps to act, or one (for testing on a computer). */
@@ -121,7 +121,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
   const timer = makeTimer(ctx);
 
   window.addEventListener('resize', () => { layout(ctx); aimView(ctx); });
-  el.usCard.addEventListener('click', () => { if (s.fight) condition.open(s.fight.fighters[0].injuries, ctx.vitalityOf(s.fight.fighters[0]), undefined, s.seen.hero); });
+  el.usCard.addEventListener('click', () => { if (s.fight) condition.open(meOf(ctx).injuries, ctx.vitalityOf(meOf(ctx)), s.actor === 'hero' ? undefined : nameOf(s.actor), s.seen[s.actor]); });
   el.themCard.addEventListener('click', () => {
     // Down or dead once it's over: look them over (a Medicine roll where the difficulty hides it; exact if it goes well).
     const foe = s.fight ? foeOf(ctx) : undefined;
@@ -136,7 +136,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     if (!fight || s.busy || fight.winner !== null) return;
     world().recentre();
     const item = thing ? fight.ground.find((g) => g.id === thing) : undefined;
-    if (roleOf(fight, 'hero') !== 'free' && !(item && within(ctx, item, PICKUP_REACH))) {
+    if (roleOf(fight, s.actor) !== 'free' && !(item && within(ctx, item, PICKUP_REACH))) {
       ctx.log(t('fight.noroam', 'In reach of {who} you can’t walk off: break off (retreat) first.', { who: nameOf(s.foeId) }), 'info');
       return;
     }
@@ -154,15 +154,18 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     const fight = s.fight;
     if (!fight) return;
     s.avail = new Map();
-    const me = fight.fighters[0], foe = foeOf(ctx);
-    const role = roleOf(fight, 'hero');
-    const d = between(fight, 'hero', s.foeId);
-    headText.textContent = t('fight.head', 'Round {r} · {d} m · {role}', {
+    const me = meOf(ctx), foe = foeOf(ctx);
+    const role = roleOf(fight, s.actor);
+    const d = foe ? between(fight, s.actor, s.foeId) : 0;
+    const head = t('fight.head', 'Round {r} · {d} m · {role}', {
       r: fight.round, d: d.toFixed(1),
       role: fight.winner !== null ? t('fight.over', 'over') : role === 'attacker' ? t('fight.attacking', 'you attack') : role === 'defender' ? t('fight.defending', 'you defend') : t('fight.free', 'not in reach'),
     });
+    // (Steering an ally: their name leads the line, and the panel is marked.)
+    headText.textContent = s.actor === 'hero' ? head : `${ctx.Name(s.actor)}: ${head}`;
+    root.classList.toggle('steering', s.actor !== 'hero');
     layout(ctx);
-    card(ctx, el.usCard, me, t('fight.You', 'You'), true);
+    card(ctx, el.usCard, me, s.actor === 'hero' ? t('fight.You', 'You') : ctx.Name(s.actor), true);
     card(ctx, el.themCard, foe, ctx.Name(s.foeId), false);
     moves(ctx, el.usMoves, me, foe, true, { newGame, end, accept });
     moves(ctx, el.themMoves, foe, me, false);
@@ -194,9 +197,75 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     refresh();
   }
 
-  /** Play one round: the hero's choice, the other's by their style; then show it and let the world play it out. */
+  /** The picks made this round (the hero's, then each ally steered, B8f), and the last round's (for its second half). */
+  let picks: Record<string, Choice> = {};
+  let lastPicks: Record<string, Choice> = {};
+  /** The hero's own focus and look-round while the panel steers an ally. */
+  let heroFocus = '';
+  let heroLook = false;
+  /** Each steered ally's foe in focus, kept from round to round. */
+  const focusOf = new Map<string, string>();
+
+  /** The next ally you steer who has yet to pick this round (in the second half, only those whose blades crossed). */
+  function nextToSteer(): string | null {
+    const fight = s.fight;
+    if (!fight || !s.battle || fight.winner !== null) return null;
+    for (const f of fight.fighters) {
+      if (f.id === 'hero' || f.side !== 0 || picks[f.id] || !canAct(f) || s.battle.command.get(f.id)?.mode !== 'steer') continue;
+      if (fight.midRound && roleOf(fight, f.id) === 'free') continue;
+      return f.id;
+    }
+    return null;
+  }
+
+  /** The panel acts for this ally now: their cards, their moves, their foe. */
+  function steer(id: string): void {
+    const fight = s.fight!;
+    const f = fight.fighters.find((x) => x.id === id)!;
+    const kept = fight.fighters.find((x) => x.id === focusOf.get(id));
+    const foe = meleeFoes(fight, f)[0] ?? (kept && canAct(kept) ? kept : nearestFoe(fight, f));
+    s.actor = id;
+    s.foeId = foe?.id ?? '';
+    s.pending = null;
+    s.lastMove = null;
+    tabs.reset();
+    refresh();
+  }
+
+  /**
+   * A pick for whoever the panel acts for. The hero picks first, then each ally you steer; once everyone has, the round
+   * is played.
+   */
   async function play(mine: Choice): Promise<void> {
     if (!s.fight || s.busy) return;
+    if (s.actor === 'hero') { heroLook = !!s.side?.look; heroFocus = s.foeId; }
+    else focusOf.set(s.actor, s.foeId);
+    picks[s.actor] = mine;
+    s.side = null;
+    s.open = null;
+    s.plan = null;
+    s.armed = null;
+    world().markSpot(null);
+    const next = nextToSteer();
+    if (next) return steer(next);
+    if (s.actor !== 'hero') { s.actor = 'hero'; s.foeId = heroFocus; }
+    await runRound();
+  }
+
+  /** What an ally does who isn't steered: their own style, or a standing order on top of it (B8f). */
+  function allyChoice(f: Fighter, style: Style): Choice {
+    const fight = s.fight!;
+    const cmd = s.battle?.command.get(f.id);
+    if (f.side !== 0 || !cmd || cmd.mode !== 'orders') return chooseFor(fight, f.id, style, FIGHT_MINDS, ctx.rng, undefined, rules);
+    const me = fight.fighters[0];
+    const leader = canAct(me) ? { x: me.x, z: me.z } : undefined;
+    return chooseFor(fight, f.id, withOrder(style, FIGHT_ORDERS[cmd.order]), FIGHT_MINDS, ctx.rng, undefined, rules, { target: heroFocus || s.foeId, ...(leader ? { leader } : {}) });
+  }
+
+  /** Play one round: everyone's picks, the others' by their style; then show it and let the world play it out. */
+  async function runRound(): Promise<void> {
+    if (!s.fight || s.busy) return;
+    const mine = picks.hero ?? {};
     s.busy = true;
     s.roleWhy = 'kept';
     s.armed = null;
@@ -209,27 +278,29 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
       if (at) { f.x = at.x; f.z = at.z; }
     }
     // The side action was looking round: an Alertness roll with 1D6 more for what lies about, before anything moves.
-    if (s.side?.look) await lookAbout(LOOK_BONUS);
-    s.side = null;
-    s.open = null;
+    if (heroLook) await lookAbout(LOOK_BONUS);
+    heroLook = false;
     const style = foeStyle(ctx);
     // Choosing anything but accepting their offer to yield refuses it: they fight on.
     if (s.fight.offer) s.fight = refuseYield(s.fight, s.fight.offer);
     // With the upper hand they declared already (`pending`); without it, they choose knowing yours.
     const theirs = s.pending ?? chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, s.fight.upper !== undefined && s.fight.upper !== 0 ? mine : undefined, rules);
     s.pending = null;
-    s.plan = null;
-    w.markSpot(null);
     w.recentre();
-    // In a battle, everyone else chooses by their own style (B8e).
+    // In a battle, everyone else chooses by their own style (B8e), or by your orders, or as you steered them (B8f).
     const choices: Record<string, Choice> = { hero: mine, [s.foeId]: theirs };
     if (s.battle) {
       rules.wind = windStrength(w.weather.windForce);
       for (const f of s.fight.fighters) {
+        if (f.id === 'hero' || f.id === s.foeId || !canAct(f)) continue;
+        if (picks[f.id]) { choices[f.id] = picks[f.id]; continue; }
+        if (s.fight.midRound && lastPicks[f.id]) { choices[f.id] = lastPicks[f.id]; continue; }
         const st = s.battle.styles.get(f.id);
-        if (f.id !== 'hero' && f.id !== s.foeId && st && canAct(f)) choices[f.id] = chooseFor(s.fight, f.id, st, FIGHT_MINDS, ctx.rng, undefined, rules);
+        if (st) choices[f.id] = allyChoice(f, st);
       }
     }
+    lastPicks = picks;
+    picks = {};
     // (The round stops when blades cross, so both choose a tactic in their roles: `midRound`.)
     const r = resolveRound(s.fight, choices, rules, ctx.rng, { pauseOnOpen: true });
     s.fight = r.fight;
@@ -249,7 +320,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     if (s.fight.winner !== null && s.fight.winner !== 0 && me.injuries.out && !me.injuries.dead) {
       // They won and you are down: they finish it if their style does, else they leave you be.
       const next = chooseFor(s.fight, s.foeId, style, FIGHT_MINDS, ctx.rng, undefined, rules);
-      if (next.mercy || next.move) return play({});
+      if (next.mercy || next.move) { picks = { hero: {} }; return runRound(); }
       ctx.log(t('fight.spared', '{name} leaves you lying there.', { name: ctx.Name(s.foeId) }), 'bad');
     }
     if (me.injuries.dead) ctx.log(t('fight.youdie', 'You are dead.'), 'bad');
@@ -379,6 +450,8 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     const w = world();
     const battle = s.battle;
     s.battle = null;
+    s.actor = 'hero';
+    root.classList.remove('steering');
     // Got away from a battle still going: it goes on without you (the battle panel takes it back).
     if (battle && s.fight && s.fight.winner === null) {
       w.fights.setInjuries('hero', { ...s.fight.fighters[0].injuries, short: [], shockDue: false, blinded: false });
@@ -427,7 +500,10 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     playback.reset();
     root.hidden = false;
     el.back.hidden = false;
-    Object.assign(s, { roleWhy: 'quicker', seen: {}, armed: null, lastMove: null, timer: null, side: null, open: null, pending: null });
+    Object.assign(s, { roleWhy: 'quicker', seen: {}, armed: null, lastMove: null, timer: null, side: null, open: null, pending: null, actor: 'hero' });
+    picks = {};
+    lastPicks = {};
+    focusOf.clear();
     onView(true);
     // (The page's top bar and the numbers overlay give way on a phone: `body.fighting` in the styles.)
     document.body.classList.add('fighting');
@@ -447,7 +523,7 @@ export function makeFight(world: () => SpikeWorld, hero: Hero, notify: (text: st
     const sides = h.sides.map((_, i) => h.sides[swap(i)]);
     const swapped = swapSides(h.fight, side);
     s.fight = { ...swapped, fighters: [heroFighter(w, hero, me), ...swapped.fighters] };
-    s.battle = { styles: h.styles, sides, swapped: side };
+    s.battle = { styles: h.styles, sides, swapped: side, command: new Map() };
     names.clear();
     for (const [k, v] of h.names) names.set(k, v);
     names.set('hero', t('fight.youobj', 'you'));

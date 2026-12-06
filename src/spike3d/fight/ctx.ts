@@ -58,7 +58,19 @@ export interface FightState {
    * A battle the hero joined (B8e): everyone else in it, by their own style, and the sides' names (the hero's side is
    * side 0; `swapped`: the side that was side 0 before, given back when you get away). Null in a duel. `foeId` is then the foe in focus: the one you are fighting, else the nearest.
    */
-  battle: { styles: Map<string, Style>; sides: BattleSide[]; swapped: number } | null;
+  battle: { styles: Map<string, Style>; sides: BattleSide[]; swapped: number; command: Map<string, Command> } | null;
+  /**
+   * Whose moves the panel shows and takes now (B8f): the hero, or an ally you steer, each in turn after you. The cards,
+   * the moves and the focus (`foeId`) are theirs.
+   */
+  actor: string;
+}
+
+/** How an ally on your side is led (B8f): by their own style, by a standing order on top of it, or steered by you. */
+export interface Command {
+  mode: 'lead' | 'orders' | 'steer';
+  /** The standing order (`content/combat/orders/`), for `orders`. */
+  order: string;
 }
 
 /** The panel's elements (`#fight` in `spike3d/index.html`). */
@@ -128,7 +140,10 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Is a spot within so many metres of the hero? */
 export const within = (ctx: FightCtx, p: { x: number; z: number }, m: number): boolean =>
-  !!ctx.s.fight && Math.hypot(p.x - ctx.s.fight.fighters[0].x, p.z - ctx.s.fight.fighters[0].z) <= m;
+  !!ctx.s.fight && Math.hypot(p.x - meOf(ctx).x, p.z - meOf(ctx).z) <= m;
+
+/** The fighter the panel acts for now (the hero, or an ally you steer). */
+export const meOf = (ctx: FightCtx): Fighter => (ctx.s.fight?.fighters.find((f) => f.id === ctx.s.actor) ?? ctx.s.fight?.fighters[0]) as Fighter;
 
 /** The foe in focus (in a duel, the foe): the one the cards, the bubble and the moves are about. */
 export const foeOf = (ctx: FightCtx): Fighter => ctx.s.fight?.fighters.find((f) => f.id === ctx.s.foeId) as Fighter;

@@ -39,6 +39,39 @@ export interface FightView {
   rng: Rng;
   /** What the world says about shots (B8d): what stands between two people, the wind. Left out: open ground. */
   rules?: Pick<FightRules, 'lineOf' | 'wind' | 'spells' | 'flowFor'>;
+  /** A standing order from whoever leads their side (B8f), if they follow one: whom to go for, where the leader is. */
+  order?: OrderView;
+}
+
+/** What an order tells a fighter besides its lines: the foe it names (`"at": "target"` in a line), the leader's spot. */
+export interface OrderView {
+  target?: string;
+  leader?: { x: number; z: number };
+}
+
+/**
+ * A standing order a leader gives their side (B8f; `content/combat/orders/`): lines put in front of the fighter's own
+ * style, so what the order doesn't say (how to strike, when to give up) is still their own.
+ */
+export interface FightOrder {
+  id: string;
+  /** Its name on the button ("Hold here"). */
+  label: string;
+  about: string;
+  /** It names a foe (the leader's own foe in focus, as the page gives it). */
+  target?: true;
+  lines: FightLine[];
+}
+
+/** Someone's style with an order's lines in front. */
+export const withOrder = (style: Style, order: FightOrder | undefined): Style =>
+  order ? { ...style, id: `${style.id}+${order.id}`, lines: [...order.lines, ...style.lines] } : style;
+
+/** The foe an order names, if it still stands (for a line with `"at": "target"`). */
+export function orderedFoe(view: FightView, line: FightLine): Fighter | null {
+  if (line.at !== 'target' || !view.order?.target) return null;
+  const f = view.fight.fighters.find((x) => x.id === view.order!.target);
+  return f && f.side !== view.me.side && canAct(f) ? f : null;
 }
 
 export interface FightCondition {
@@ -113,18 +146,18 @@ function holds(line: FightLine, lib: FightLibrary, view: FightView): boolean {
   return true;
 }
 
-function viewOf(fight: Fight, id: string, rng: Rng, known?: Choice, rules?: FightView['rules']): FightView | null {
+function viewOf(fight: Fight, id: string, rng: Rng, known?: Choice, rules?: FightView['rules'], order?: OrderView): FightView | null {
   const me = fight.fighters.find((x) => x.id === id);
   if (!me || !canAct(me)) return null;
-  return { fight, me, foe: meleeFoes(fight, me)[0] ?? nearestFoe(fight, me), role: roleOf(fight, id), known, rng, ...(rules ? { rules } : {}) };
+  return { fight, me, foe: meleeFoes(fight, me)[0] ?? nearestFoe(fight, me), role: roleOf(fight, id), known, rng, ...(rules ? { rules } : {}), ...(order ? { order } : {}) };
 }
 
 /**
  * What a fighter the page doesn't steer does this round, by their style's lines. `known`: what the foe declared,
- * when this fighter has the upper hand.
+ * when this fighter has the upper hand; `order`: what a standing order names (B8f).
  */
-export function chooseFor(fight: Fight, id: string, style: Style, lib: FightLibrary, rng: Rng, known?: Choice, rules?: FightView['rules']): Choice {
-  const view = viewOf(fight, id, rng, known, rules);
+export function chooseFor(fight: Fight, id: string, style: Style, lib: FightLibrary, rng: Rng, known?: Choice, rules?: FightView['rules'], order?: OrderView): Choice {
+  const view = viewOf(fight, id, rng, known, rules, order);
   if (!view) return {};
   const phase = fight.winner === null ? 'fight' : 'won';
   const taken = new Set<Slot>(['offer']);

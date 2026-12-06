@@ -1,5 +1,5 @@
 import { ADJACENT, MAX_AGAINST, PICKUP_REACH, WALK, type Fight, type Fighter, canAct, foesOf, meleeOf } from '../../../core/combat';
-import type { FightDoing } from '../../../core/fightmind';
+import { type FightDoing, orderedFoe } from '../../../core/fightmind';
 
 /** How a fighter picks whom to go for among several foes (B8c): `nearest`; `help` a friend already fighting (to outnumber); `free` a foe nobody is on. */
 export const PICKS = ['nearest', 'help', 'free'] as const;
@@ -40,12 +40,14 @@ export function pickFoe(fight: Fight, me: Fighter, pick: Pick): Fighter | null {
 const doings: FightDoing[] = [
   {
     id: 'closeIn',
-    about: 'Walk (or, with "run": true, run when far) towards a foe, stopping within reach: the nearest, or with "pick" one a friend is fighting ("help") or one nobody is on ("free"). Nothing if already in a melee.',
-    keys: ['run', 'pick'],
+    about: 'Walk (or, with "run": true, run when far) towards a foe, stopping within reach: the nearest, or with "pick" one a friend is fighting ("help") or one nobody is on ("free"), or with "at": "target" the one an order names. Nothing if already in a melee.',
+    keys: ['run', 'pick', 'at'],
     fills: 'side',
-    choose: (line, { fight, me }) => {
+    choose: (line, view) => {
+      const { fight, me } = view;
       const pick = (PICKS as readonly string[]).includes(String(line.pick)) ? (line.pick as Pick) : 'nearest';
-      const foe = pickFoe(fight, me, pick);
+      // ("at": "target": the foe an order names, or nothing.)
+      const foe = line.at === 'target' ? orderedFoe(view, line) : pickFoe(fight, me, pick);
       if (!foe || meleeOf(fight, me.id)) return null;
       const d = Math.hypot(foe.x - me.x, foe.z - me.z);
       if (d <= ADJACENT) return null;

@@ -8,7 +8,7 @@ import {
 } from '../../core/combat';
 import type { Style } from '../../core/fightmind';
 import { t } from '../../i18n';
-import { type FightCtx, type Go, foeOf, within } from './ctx';
+import { type FightCtx, type Go, foeOf, meOf, within } from './ctx';
 import { units } from './fighters';
 
 /**
@@ -67,12 +67,12 @@ export function afterSide(ctx: FightCtx, me: Fighter): Fighter {
  * Is the side action the whole round (free), or picked first to go with a blow or defence (a melee), or with a shot
  * (free with a ranged weapon in hand, B8d: aim, then shoot)?
  */
-const sideIsRound = (ctx: FightCtx): boolean => roleOf(ctx.s.fight!, 'hero') === 'free' && !rangedOf(ctx.s.fight!.fighters[0]);
+const sideIsRound = (ctx: FightCtx): boolean => roleOf(ctx.s.fight!, ctx.s.actor) === 'free' && !rangedOf(meOf(ctx));
 
 /** Can the side action be taken now: the hero can act, it is their pick, and blades haven't just crossed (it was taken before). */
 export function sideWhy(ctx: FightCtx): string | null {
   const fight = ctx.s.fight;
-  if (!fight || fight.winner !== null || !canAct(fight.fighters[0])) return t('fight.side.none', 'Nothing to do now.');
+  if (!fight || fight.winner !== null || !canAct(meOf(ctx))) return t('fight.side.none', 'Nothing to do now.');
   if (fight.midRound) return t('fight.side.done', 'Taken before blades crossed: now the blow or the defence.');
   return null;
 }
@@ -94,14 +94,14 @@ export function sideEntries(ctx: FightCtx): SideEntry[] {
   const { fight, foeId, plan } = ctx.s;
   const spotted = { has: (id: string) => ctx.world().senses.hasNoticed(id) };
   if (!fight) return [];
-  const me = fight.fighters[0], foe = foeOf(ctx);
-  const free = roleOf(fight, 'hero') === 'free';
+  const me = meOf(ctx), foe = foeOf(ctx);
+  const free = roleOf(fight, ctx.s.actor) === 'free';
   const out: SideEntry[] = [];
 
   if (free) {
     const items: Move[] = [];
     if (plan && !(plan.item && within(ctx, plan, PICKUP_REACH))) items.push(...goTo(ctx, plan));
-    const d = between(fight, 'hero', foeId);
+    const d = between(fight, ctx.s.actor, foeId);
     const k = Math.max(0, (d - ADJACENT * 0.75) / d);
     const to = { x: me.x + (foe.x - me.x) * k, z: me.z + (foe.z - me.z) * k };
     items.push(sideMove(ctx, 'closein', t('fight.closein', 'Close in'), { move: to }, t('fight.closeinD', 'walk up to 5 m')));
@@ -138,7 +138,7 @@ export function sideEntries(ctx: FightCtx): SideEntry[] {
 
   // A ranged weapon in hand, free (B8d): nock or load it, or aim (+2) to go with the shot.
   const r = rangedOf(me);
-  if (r && !meleeOf(fight, 'hero')) {
+  if (r && !meleeOf(fight, ctx.s.actor)) {
     const reload = r.ranged?.reload;
     const ready = needsLoading(me)
       ? reload
@@ -148,14 +148,17 @@ export function sideEntries(ctx: FightCtx): SideEntry[] {
     out.push({ id: 'ready', label: ready.label, small: ready.small ?? '', items: [], go: ready.go!, instant: ready.instant });
   }
 
-  const look = sideMove(ctx, 'look', t('fight.side.look', 'Look around'), {}, t('fight.side.lookD', 'Alertness +1D6: what lies about'), true);
-  out.push({ id: 'look', label: look.label, small: look.small ?? '', items: [], go: look.go!, instant: look.instant });
+  // (Your own eyes: not for an ally you steer.)
+  if (ctx.s.actor === 'hero') {
+    const look = sideMove(ctx, 'look', t('fight.side.look', 'Look around'), {}, t('fight.side.lookD', 'Alertness +1D6: what lies about'), true);
+    out.push({ id: 'look', label: look.label, small: look.small ?? '', items: [], go: look.go!, instant: look.instant });
+  }
   return out;
 }
 
 /** Walk or run towards a spot (or a weapon lying there: stop beside it). */
 function goTo(ctx: FightCtx, p: { x: number; z: number; item?: string }): Move[] {
-  const me = ctx.s.fight!.fighters[0];
+  const me = meOf(ctx);
   const d = Math.hypot(p.x - me.x, p.z - me.z);
   const stop = p.item ? Math.max(0, d - 1) : d; // beside a weapon, not on it
   const to = d > 0 ? { x: me.x + ((p.x - me.x) * stop) / d, z: me.z + ((p.z - me.z) * stop) / d } : { x: me.x, z: me.z };
@@ -172,22 +175,23 @@ function goTo(ctx: FightCtx, p: { x: number; z: number; item?: string }): Move[]
 export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: Go }): Move[] {
   const { fight, foeId } = ctx.s;
   if (!fight) return [];
-  const me = fight.fighters[0], foe = foeOf(ctx);
+  const me = meOf(ctx), foe = foeOf(ctx);
   const out: Move[] = [];
   if (me.injuries.dead) return [{ key: 'newgame', label: t('fight.newgame', 'New game'), go: done.newGame }];
   if (fight.winner !== null) {
     // No one left to fight: OK ends it (Q49). The winner may finish someone down first.
     if (fight.winner === 0 && !foe.injuries.dead && (foe.injuries.out || foe.injuries.dying)) {
-      out.push({ key: 'finish', label: t('fight.finish', 'Finish them'), go: () => ctx.play({ mercy: foeId, ...(between(fight, 'hero', foeId) > ADJACENT ? { move: { x: foe.x, z: foe.z } } : {}) }) });
+      out.push({ key: 'finish', label: t('fight.finish', 'Finish them'), go: () => ctx.play({ mercy: foeId, ...(between(fight, ctx.s.actor, foeId) > ADJACENT ? { move: { x: foe.x, z: foe.z } } : {}) }) });
     }
     out.push({ key: 'ok', label: t('fight.ok', 'OK'), go: done.end });
     return out;
   }
   if (!canAct(me)) return [{ key: 'wait', label: t('fight.wait', 'Lie still…'), go: () => ctx.play({}) }];
   // They offered to yield: accept, or choose anything else and fight on.
-  if (fight.offer === foeId) out.push({ key: 'accept', label: t('fight.accept', 'Accept their surrender'), go: done.accept });
-  else if (fight.offer && ctx.s.battle) out.push({ key: 'accept', label: t('fight.acceptwho', 'Let {who} yield', { who: ctx.Name(fight.offer) }), go: done.accept });
-  const role = roleOf(fight, 'hero');
+  const you = ctx.s.actor === 'hero';
+  if (you && fight.offer === foeId) out.push({ key: 'accept', label: t('fight.accept', 'Accept their surrender'), go: done.accept });
+  else if (you && fight.offer && ctx.s.battle) out.push({ key: 'accept', label: t('fight.acceptwho', 'Let {who} yield', { who: ctx.Name(fight.offer) }), go: done.accept });
+  const role = roleOf(fight, ctx.s.actor);
   out.push(...spells(ctx, role === 'defender'));
   out.push(demand(ctx, role === 'defender'));
   out.push(plea(ctx, role === 'defender'));
@@ -196,7 +200,7 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
     out.push(ctx.s.side
       ? { key: 'hold', label: t('fight.sideonly', 'Only that'), small: t('fight.sideonlyD', 'the side action, no shot'), go: () => ctx.play(withSide(ctx, {})) }
       : { key: 'hold', label: t('fight.hold', 'Hold your ground'), small: t('fight.holdD', 'let them come'), go: () => ctx.play({}) });
-    if (between(fight, 'hero', foeId) > 12) out.push({ key: 'flee', label: t('fight.flee', 'Get away'), small: t('fight.fleeD', 'end the fight'), go: done.end });
+    if (you && between(fight, ctx.s.actor, foeId) > 12) out.push({ key: 'flee', label: t('fight.flee', 'Get away'), small: t('fight.fleeD', 'end the fight'), go: done.end });
   }
   return out;
 }
@@ -207,8 +211,7 @@ export function otherMoves(ctx: FightCtx, done: { newGame: Go; end: Go; accept: 
  * must beat. Greyed when the foe is out of reach or sight, or the flow is dead. A defender still defends.
  */
 function spells(ctx: FightCtx, defending: boolean): Move[] {
-  const fight = ctx.s.fight!;
-  const me = fight.fighters[0], foe = foeOf(ctx);
+  const me = meOf(ctx), foe = foeOf(ctx);
   return (me.spells ?? []).flatMap((id) => {
     const s = SPELLS[id];
     if (!s?.fight) return [];
@@ -234,7 +237,7 @@ function demand(ctx: FightCtx, defending: boolean): Move {
   const best = skills.map((s) => ({ s, d: ctx.hero.dice[s] ?? { n: 0, mod: 0 } })).reduce((a, b) => (units(b.d) > units(a.d) ? b : a), { s: 'attr:Intryck', d: { n: 0, mod: 0 } });
   const presence = ctx.hero.dice['attr:Intryck'] ?? { n: 2, mod: 0 };
   const use = best.d.n > 0 ? best : { s: 'attr:Intryck', d: { n: Math.max(1, presence.n - 2), mod: presence.mod } };
-  const difficulty = demandDifficulty(ctx.s.fight!, 'hero', foeStyle(ctx));
+  const difficulty = demandDifficulty(ctx.s.fight!, ctx.s.actor, foeStyle(ctx));
   const easy = ctx.level().foeExact;
   return {
     key: 'demand', label: t('fight.demandN', 'Make them yield'),
@@ -252,7 +255,7 @@ function plea(ctx: FightCtx, defending: boolean): Move {
   const style = foeStyle(ctx);
   const best = PLEA_SKILLS.map((s) => ({ s, d: ctx.hero.dice[s] ?? { n: 0, mod: 0 } })).reduce((a, b) => (units(b.d) > units(a.d) ? b : a));
   const dice = best.d.n > 0 ? best.d : { n: 1, mod: 0 };
-  const difficulty = pleaDifficulty(ctx.s.fight!, 'hero', style, ctx.world().fights.yieldedTo(ctx.s.foeId));
+  const difficulty = pleaDifficulty(ctx.s.fight!, ctx.s.actor, style, ctx.world().fights.yieldedTo(ctx.s.foeId));
   const easy = ctx.level().foeExact;
   return {
     key: 'yield', label: t('fight.pleadN', 'Ask to yield'),

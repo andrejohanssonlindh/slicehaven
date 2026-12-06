@@ -1,5 +1,5 @@
 import { ADJACENT, RUN, WALK, type Fight, type Fighter, canAct, foesOf, meleeOf, needsLoading, rangedOf, readyToShoot, shotNeed } from '../../../core/combat';
-import type { FightDoing, FightView } from '../../../core/fightmind';
+import { type FightDoing, type FightView, orderedFoe } from '../../../core/fightmind';
 
 /**
  * Shooting and throwing (plan B8d). Each does nothing for someone without a ranged weapon in hand, so the lines can
@@ -28,11 +28,14 @@ const nearestLoose = (fight: Fight, me: Fighter): Fighter | null =>
 const doings: FightDoing[] = [
   {
     id: 'shoot',
-    about: 'Shoot or throw at the foe easiest to hit (the lowest difficulty: near, in the open, not in a melee), if a ranged weapon is ready and they are free.',
-    keys: [],
+    about: 'Shoot or throw at the foe easiest to hit (the lowest difficulty: near, in the open, not in a melee), if a ranged weapon is ready and they are free. "at": "target": the foe an order names, if there is a shot at them.',
+    keys: ['at'],
     fills: 'main',
-    choose: (_line, { fight, me, rules }) => {
+    choose: (line, view) => {
+      const { fight, me, rules } = view;
       if (!readyToShoot(me) || meleeOf(fight, me.id)) return null;
+      const named = orderedFoe(view, line);
+      if (line.at === 'target') return named && shotNeed(fight, me, named, rules ?? {}) ? { shoot: named.id } : null;
       const t = easiestShot(fight, me, rules);
       return t ? { shoot: t.id } : null;
     },

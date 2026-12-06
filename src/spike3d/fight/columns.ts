@@ -8,7 +8,8 @@ import { totalFatigue } from '../../core/damage';
 import { t } from '../../i18n';
 import { fatigueShare, fatigueWord, harmBits } from '../condition';
 import { bodyOutline } from '../outline';
-import { type FightCtx, type Go, cap, foeOf, press } from './ctx';
+import { type FightCtx, type Go, cap, foeOf, meOf, press } from './ctx';
+import { alliesGroup } from './allies';
 import { afterSide, otherMoves, sideEntries, sideWhy, withSide } from './others';
 import { ATTACKS, DEFENCES, STRIKES, WAYS, intentOf } from './words';
 
@@ -65,7 +66,7 @@ export function card(ctx: FightCtx, box: HTMLElement, f: Fighter, name: string, 
 export function cards(ctx: FightCtx): void {
   const fight = ctx.s.fight;
   if (!fight) return;
-  card(ctx, ctx.el.usCard, fight.fighters[0], t('fight.You', 'You'), true);
+  card(ctx, ctx.el.usCard, meOf(ctx), t('fight.You', 'You'), true);
   if (foeOf(ctx)) card(ctx, ctx.el.themCard, foeOf(ctx), ctx.Name(ctx.s.foeId), false);
 }
 
@@ -92,7 +93,7 @@ export function offWhy(ctx: FightCtx, f: Fighter, group: 'attack' | 'defend', mi
 }
 
 /** The other side's fighter (the duel's two). */
-const otherOf = (ctx: FightCtx, f: Fighter): Fighter | undefined => (f.id === 'hero' ? foeOf(ctx) : ctx.s.fight?.fighters[0]);
+const otherOf = (ctx: FightCtx, f: Fighter): Fighter | undefined => (f.id === ctx.s.actor ? foeOf(ctx) : meOf(ctx));
 
 /** Why someone free with a ranged weapon can't shoot this round, or null if they can. */
 function shootWhy(ctx: FightCtx, f: Fighter, mine: boolean): string | null {
@@ -168,9 +169,9 @@ function groupBox(box: HTMLElement, kind: string, title: string, why: string | n
 function sideGroup(ctx: FightCtx, box: HTMLElement): void {
   const s = ctx.s;
   // Over, or you can't act: no side action to speak of (it said "Nothing to do now" and took room).
-  if (!s.fight || s.fight.winner !== null || !canAct(s.fight.fighters[0])) return;
+  if (!s.fight || s.fight.winner !== null || !canAct(meOf(ctx))) return;
   const why = sideWhy(ctx);
-  const free = !!s.fight && roleOf(s.fight, 'hero') === 'free';
+  const free = !!s.fight && roleOf(s.fight, ctx.s.actor) === 'free';
   // (Optional, and said so: the director read "then a blow or defence" as something you must do first.)
   const title = free ? t('fight.g.side', 'Side action (optional)') : t('fight.g.sidefirst', 'Side action (optional, with your blow or defence)');
   const grid = groupBox(box, 'side', title, why);
@@ -285,7 +286,7 @@ export function moves(ctx: FightCtx, box: HTMLElement, f0: Fighter, other: Fight
     b.classList.toggle('nope', !allowed);
     ag.appendChild(b);
   }
-  ag.appendChild(button(t('fight.retreatN', 'Retreat'), t('fight.retreatD', 'break off, 5 m back'), 'retreat', atkOn && meleeOf(fight, 'hero') ? () => ctx.play(withSide(ctx, { retreat: true })) : null));
+  ag.appendChild(button(t('fight.retreatN', 'Retreat'), t('fight.retreatD', 'break off, 5 m back'), 'retreat', atkOn && meleeOf(fight, ctx.s.actor) ? () => ctx.play(withSide(ctx, { retreat: true })) : null));
   }
 
   // Defensive: a row for each way to defend, a column for each tactic.
@@ -326,4 +327,5 @@ export function moves(ctx: FightCtx, box: HTMLElement, f0: Fighter, other: Fight
     dg.parentElement!.appendChild(p);
   }
   if (mine && done) otherGroup(ctx, box, done);
+  if (mine && done) alliesGroup(ctx, box);
 }

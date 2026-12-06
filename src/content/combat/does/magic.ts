@@ -1,5 +1,5 @@
 import { type Fighter, canAct, castWhy, castable, foesOf, meleeFoes } from '../../../core/combat';
-import type { FightDoing } from '../../../core/fightmind';
+import { type FightDoing, orderedFoe } from '../../../core/fightmind';
 
 /**
  * Casting in a fight (plan B9): { "do": "cast" } (main). Does nothing for someone who knows no spell that can be cast
@@ -11,12 +11,15 @@ const far = (a: Fighter, b: Fighter) => Math.hypot(a.x - b.x, a.z - b.z);
 const doings: FightDoing[] = [
   {
     id: 'cast',
-    about: 'Cast a spell that can be cast in a fight at a foe: one in their melee first, else the nearest in reach and in sight.',
-    keys: [],
+    about: 'Cast a spell that can be cast in a fight at a foe: one in their melee first, else the nearest in reach and in sight. "at": "target": only at the foe an order names.',
+    keys: ['at'],
     fills: 'main',
-    choose: (_line, { fight, me, rules }) => {
+    choose: (line, view) => {
+      const { fight, me, rules } = view;
       if (!me.spells?.length || !rules?.spells) return null;
-      const foes = [...meleeFoes(fight, me), ...foesOf(fight, me).filter(canAct).sort((a, b) => far(me, a) - far(me, b))];
+      const named = orderedFoe(view, line);
+      if (line.at === 'target' && !named) return null;
+      const foes = named ? [named] : [...meleeFoes(fight, me), ...foesOf(fight, me).filter(canAct).sort((a, b) => far(me, a) - far(me, b))];
       for (const t of foes) {
         const spell = castable(me, t, rules).find((id) => castWhy(me, rules.spells![id], rules));
         if (spell) return { cast: { spell, target: t.id } };

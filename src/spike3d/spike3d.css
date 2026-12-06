@@ -227,7 +227,14 @@ body.fighting #stats { display: none; }
 #fight .pane { flex: 0 1 auto; max-height: 52%; min-height: 0; overflow-y: auto; }
 /* Each tab shows its own group of your column. */
 #fight.tab-attack .pane .group:not(.attack), #fight.tab-defend .pane .group:not(.defend),
-#fight.tab-side .pane .group:not(.side), #fight.tab-other .pane .group:not(.other) { display: none; }
+#fight.tab-side .pane .group:not(.side), #fight.tab-other .pane .group:not(.other), #fight.tab-allies .pane .group:not(.allies) { display: none; }
+/* Your side (B8f): a row for everyone, a row for the order, a row for each ally. Steering an ally: the panel is marked. */
+#fight .group.allies .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 3px 0; }
+#fight .group.allies .row b { flex: 1 0 100%; font-size: 12px; font-weight: normal; opacity: 0.85; }
+#fight .group.allies .row button { flex: 1 1 0; min-height: 34px; font-size: 12px; padding: 0 4px; }
+#fight .group.allies .row button.lit { outline: 2px solid var(--accent, #c8a444); }
+#fight.steering .head { background: #3a2a4a; }
+#fight.steering .us .card .top b { color: #9fd0ff; }
 #fight .pane .group { border-top: 0; }
 #fight .pane .group h4 { display: none; }
 /* A card: the body outline, name and weapon, how they are. Tap for the details. Small in the corners on a phone. */

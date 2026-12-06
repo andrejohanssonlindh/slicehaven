@@ -4,7 +4,8 @@ import { t } from '../../i18n';
 import { loadSettings } from '../../ui/settings';
 import { offWhy, litKey } from './columns';
 import { sideWhy } from './others';
-import { type FightCtx, cap, foeOf } from './ctx';
+import { type FightCtx, cap, foeOf, meOf } from './ctx';
+import { alliesOf } from './allies';
 import { ATTACKS, DEFENCES, WAYS } from './words';
 
 /**
@@ -49,15 +50,14 @@ export function aimView(ctx: FightCtx): void {
   // between the columns on a wide screen, the strip over the sheet on a phone; their distance and a body's room.
   const width = WIDE.matches ? them.left - us.right : c.width;
   const height = WIDE.matches ? m.top - c.top : m.top - Math.max(us.bottom, c.top);
-  const fight = ctx.s.fight;
-  const a = fight.fighters[0], b = foeOf(ctx);
+  const a = meOf(ctx), b = foeOf(ctx);
   if (a && b) ctx.fitView(Math.hypot(a.x - b.x, a.z - b.z) + FIT_ROOM, width, height);
 }
 
 /** Room round the two fighters when the view is fitted to them, metres (a body each side and a little air). */
 const FIT_ROOM = 3;
 
-type Tab = 'attack' | 'defend' | 'side' | 'other';
+type Tab = 'attack' | 'defend' | 'side' | 'other' | 'allies';
 
 /**
  * The phone's tabs, one per group of your column: Attack, Defend, Side (the side action, ticked when one is picked)
@@ -70,28 +70,32 @@ export function makeTabs(ctx: FightCtx): { draw(): void; reset(): void; show(tab
   function draw(): void {
     const fight = ctx.s.fight;
     if (!fight) return;
-    const role = roleOf(fight, 'hero');
-    const acts = fight.winner === null && canAct(fight.fighters[0]);
-    const now = `${fight.round}:${fight.midRound ?? ''}:${role}:${fight.winner}`;
+    const role = roleOf(fight, ctx.s.actor);
+    const acts = fight.winner === null && canAct(meOf(ctx));
+    const now = `${fight.round}:${fight.midRound ?? ''}:${role}:${fight.winner}:${ctx.s.actor}`;
     // A new round opens on your role's tab; a side action just picked in a melee takes you back there for the blow.
     const sideKey = ctx.s.side?.key ?? null;
     const picked = sideKey !== lastSide && sideKey !== null;
     lastSide = sideKey;
+    // (In a battle you joined with others on your side, their tab: how you lead them, B8f.)
+    const led = !!ctx.s.battle && alliesOf(ctx).length > 0 && fight.winner === null;
     if (now !== tabFor || (picked && role !== 'free')) {
       tabFor = now;
-      tab = !acts ? 'other' : role === 'attacker' ? 'attack' : role === 'defender' ? 'defend' : 'side';
+      tab = !acts && led ? 'allies' : !acts ? 'other' : role === 'attacker' ? 'attack' : role === 'defender' ? 'defend' : 'side';
     }
+    if (tab === 'allies' && !led) tab = 'other';
     const el = ctx.el.tabs;
     el.replaceChildren();
-    el.hidden = !acts;
+    el.hidden = !acts && !led;
     const names: Record<Tab, string> = {
       attack: t('fight.tab.attack', 'Attack'), defend: t('fight.tab.defend', 'Defend'),
       side: ctx.s.side ? t('fight.tab.sidepicked', 'Side ✓') : t('fight.tab.side', 'Side'), other: t('fight.tab.other', 'Other'),
+      allies: t('fight.tab.allies', 'Allies'),
     };
     const off: Record<Tab, boolean> = {
-      attack: !!offWhy(ctx, fight.fighters[0], 'attack', true), defend: !!offWhy(ctx, fight.fighters[0], 'defend', true), side: !!sideWhy(ctx), other: false,
+      attack: !!offWhy(ctx, meOf(ctx), 'attack', true), defend: !!offWhy(ctx, meOf(ctx), 'defend', true), side: !!sideWhy(ctx), other: false, allies: false,
     };
-    for (const k of ['attack', 'defend', 'side', 'other'] as const) {
+    for (const k of (led ? ['attack', 'defend', 'side', 'other', 'allies'] : ['attack', 'defend', 'side', 'other']) as Tab[]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = names[k];
@@ -101,8 +105,8 @@ export function makeTabs(ctx: FightCtx): { draw(): void; reset(): void; show(tab
       b.addEventListener('click', () => { tab = k; draw(); });
       el.appendChild(b);
     }
-    ctx.el.root.classList.remove('tab-attack', 'tab-defend', 'tab-side', 'tab-other');
-    ctx.el.root.classList.add(`tab-${acts ? tab : 'other'}`);
+    ctx.el.root.classList.remove('tab-attack', 'tab-defend', 'tab-side', 'tab-other', 'tab-allies');
+    ctx.el.root.classList.add(`tab-${acts || tab === 'allies' ? tab : 'other'}`);
   }
   return { draw, reset: () => void (tabFor = ''), show: (k) => { tab = k; draw(); } };
 }
@@ -112,7 +116,7 @@ export function intentBubble(ctx: FightCtx): void {
   const { fight, pending } = ctx.s;
   const el = ctx.el.intent;
   if (!fight || !foeOf(ctx) || fight.winner !== null || !canAct(foeOf(ctx))) return void (el.hidden = true);
-  const foe = foeOf(ctx), me = fight.fighters[0];
+  const foe = foeOf(ctx), me = meOf(ctx);
   el.hidden = false;
   el.classList.toggle('unknown', !pending);
   if (!pending) return void (el.textContent = '?');
@@ -139,7 +143,7 @@ export function trackBubble(ctx: FightCtx): void {
 }
 
 /** Can the hero pick a move now (their turn, nothing playing)? */
-export const canPick = (ctx: FightCtx): boolean => !!ctx.s.fight && !ctx.s.busy && ctx.s.fight.winner === null && canAct(ctx.s.fight.fighters[0]);
+export const canPick = (ctx: FightCtx): boolean => !!ctx.s.fight && !ctx.s.busy && ctx.s.fight.winner === null && canAct(meOf(ctx));
 
 /**
  * The pick timer (F6): on a difficulty with seconds for it, each pick runs against the clock (a bar under the
@@ -163,14 +167,14 @@ export function makeTimer(ctx: FightCtx): { draw(): void } {
       el.hidden = true;
       return;
     }
-    const me = fight.fighters[0], foe = foeOf(ctx);
-    const key = `${fight.round}:${fight.midRound ?? ''}:${roleOf(fight, 'hero')}`;
+    const me = meOf(ctx), foe = foeOf(ctx);
+    const key = `${fight.round}:${fight.midRound ?? ''}:${roleOf(fight, ctx.s.actor)}:${ctx.s.actor}`;
     if (s.timer?.key !== key) {
       s.timer = { key, until: performance.now() + secs * 1000, total: secs * 1000 };
       requestAnimationFrame(tick);
     }
     if (!s.armed || !s.avail.has(s.armed.key)) {
-      const role = roleOf(fight, 'hero');
+      const role = roleOf(fight, ctx.s.actor);
       const plain = role === 'attacker' ? 'atk:standard'
         : role === 'defender' && foe ? `def:${defencePool(me, weaponOf(foe), 'standard').how}:standard`
           : 'hold';

@@ -48,9 +48,28 @@
 - **Get away** (Other, when free and the focus is more than 12 m off) leaves the battle. It goes on in its panel without you, and you can join again.
 - **Under the hood:** your side is numbered 0 while you're in it, as in a duel (`swapSides` in `core/combat.ts`). Getting away takes you out of your sub-fight (`withoutFighter`) and gives the old numbering back.
 - **Not yet:**
-  - Your friends don't follow orders.
   - You can't be the one who starts a battle by attacking a band member: talk's *Fight* is still a duel.
   - If you die, the battle stops with you (the end of the game).
+
+## Leading your side (B8f, 2026-12-06)
+The director: "both semi-independent allies and the ability to steer everyone on your side, and in between". In a battle you joined, the **Allies** tab (*Your side* on a wide screen) sets how each one on your side is led. You can set everyone at once or each person alone, and it holds from the next round.
+
+| Way | What they do |
+|---|---|
+| **Own lead** (the default) | Their own fighting style, as when you watch. |
+| **Orders** | A standing order on top of their style. What the order doesn't say (how to strike, when to give up) is still theirs. |
+| **Steer** | You pick their moves. After your own move, the panel acts for each steered ally in turn: their card, their foe, their moves, their name in the header. Then the round is played. When blades cross mid-round, those whose blades crossed pick their tactic again. |
+
+The orders (`content/combat/orders/`, one file each, lines put in front of the style by `withOrder`):
+- **Attack!** Shoot or cast if you can, else run in where a friend is outnumbered.
+- **At my foe.** Shoot, cast, run and strike at the foe *you* are facing.
+- **With me.** Go for a foe who comes within 6 m of you, keep within 4 m of you, shoot from there.
+- **Hold here.** Don't move: fight who comes, nock and shoot from where you stand.
+- **Fall back.** Break off if you can and come back to you, else step away from the nearest foe.
+
+The new choices for minds are in `does/orders.ts`: `guard`, `stayNear`, `fallBack`. A line with `"at": "target"` on `shoot`, `cast`, `closeIn` or `strike` goes for the foe the order names.
+
+**Not yet:** orders for a band you watch; giving an order to the other side (making demands is still one foe at a time).
 
 ## Ranged and magic
 Next, in this order (the director): [ranged](ranged.md) (first slice built the same day: archers on both sides) and then magic ([the proposal](magic.md), Q53 taken as agreed: fire first). Each will be tried on this same field: archers on both sides, then a hedge witch.
